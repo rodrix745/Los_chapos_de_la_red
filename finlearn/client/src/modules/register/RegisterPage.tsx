@@ -3,6 +3,8 @@ import { useNavigate, Link } from "@tanstack/react-router"
 import { registerService } from "./services/register-service"
 import { isApiError } from "../../api"
 import { setToken } from "../../auth"
+import { AuthLayout } from "../../components/auth/AuthLayout"
+import { AuthField } from "../../components/auth/AuthField"
 
 export function RegisterPage() {
   const navigate = useNavigate()
@@ -38,39 +40,22 @@ export function RegisterPage() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-lg bg-gray-900 p-8 shadow-xl">
-      <h1 className="mb-6 text-2xl font-bold text-center">Create account</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          Email
-          <input name="email" type="text" className="rounded-md bg-gray-800 px-3 py-2 text-white" />
-          {fieldErrors.email && <span className="text-red-400 text-sm">{fieldErrors.email}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          Nickname
-          <input name="nickname" type="text" className="rounded-md bg-gray-800 px-3 py-2 text-white" />
-          {fieldErrors.nickname && <span className="text-red-400 text-sm">{fieldErrors.nickname}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          Password
-          <input name="password" type="password" className="rounded-md bg-gray-800 px-3 py-2 text-white" />
-          {fieldErrors.password && <span className="text-red-400 text-sm">{fieldErrors.password}</span>}
-        </label>
-        {formError && <span className="text-red-400 text-sm">{formError}</span>}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
-        >
-          Register
+    <AuthLayout mode="register">
+      <p className="auth-eyebrow">A little learning. A lasting change.</p>
+      <h1 id="auth-title">Create your account.</h1>
+      <p className="auth-description">One profile for your lessons and your plans.</p>
+      <form id="auth-form" onSubmit={handleSubmit} className="auth-form" noValidate aria-busy={submitting}>
+        <AuthField name="nickname" label="Nickname" autoComplete="nickname" placeholder="What should we call you?" required error={fieldErrors.nickname} />
+        <AuthField name="email" label="Email address" type="email" autoComplete="email" placeholder="you@example.com" required error={fieldErrors.email} />
+        <AuthField name="password" label="Password" type="password" autoComplete="new-password" placeholder="Create a password" minLength={8} required hint="Use at least 8 characters." error={fieldErrors.password} />
+        {formError && <p className="auth-form-error" role="alert">{formError}</p>}
+        <button type="submit" disabled={submitting} className="auth-submit">
+          {submitting ? "Creating your account…" : "Create my account"}
+          <span aria-hidden="true">{submitting ? "" : "→"}</span>
         </button>
       </form>
-      <p className="mt-4 text-sm text-center">
-        Already have an account?{" "}
-        <Link to="/login" className="text-emerald-400 underline">
-          Log in
-        </Link>
-      </p>
-    </div>
+      <p className="auth-switch">Already have an account? <Link to="/login">Log in</Link></p>
+      <p className="auth-privacy">Your account keeps your learning and plans in one place.</p>
+    </AuthLayout>
   )
 }

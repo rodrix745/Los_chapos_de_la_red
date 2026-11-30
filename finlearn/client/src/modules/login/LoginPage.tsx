@@ -3,6 +3,8 @@ import { useNavigate, Link } from "@tanstack/react-router"
 import { loginService } from "./services/login-service"
 import { isApiError } from "../../api"
 import { setToken } from "../../auth"
+import { AuthLayout } from "../../components/auth/AuthLayout"
+import { AuthField } from "../../components/auth/AuthField"
 
 export function LoginPage() {
   const navigate = useNavigate()
@@ -37,34 +39,21 @@ export function LoginPage() {
   }
 
   return (
-    <div className="w-full max-w-md rounded-lg bg-gray-900 p-8 shadow-xl">
-      <h1 className="mb-6 text-2xl font-bold text-center">Log in</h1>
-      <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-        <label className="flex flex-col gap-1">
-          Email
-          <input name="email" type="text" className="rounded-md bg-gray-800 px-3 py-2 text-white" />
-          {fieldErrors.email && <span className="text-red-400 text-sm">{fieldErrors.email}</span>}
-        </label>
-        <label className="flex flex-col gap-1">
-          Password
-          <input name="password" type="password" className="rounded-md bg-gray-800 px-3 py-2 text-white" />
-          {fieldErrors.password && <span className="text-red-400 text-sm">{fieldErrors.password}</span>}
-        </label>
-        {formError && <span className="text-red-400 text-sm">{formError}</span>}
-        <button
-          type="submit"
-          disabled={submitting}
-          className="rounded-md bg-emerald-600 px-4 py-2 font-semibold text-white disabled:opacity-50"
-        >
-          Log in
+    <AuthLayout mode="login">
+      <p className="auth-eyebrow">Your next step starts here</p>
+      <h1 id="auth-title">Good to see you.</h1>
+      <p className="auth-description">Pick up your learning right where you left off.</p>
+      <form id="auth-form" onSubmit={handleSubmit} className="auth-form" noValidate aria-busy={submitting}>
+        <AuthField name="email" label="Email address" type="email" autoComplete="email" placeholder="you@example.com" required error={fieldErrors.email} />
+        <AuthField name="password" label="Password" type="password" autoComplete="current-password" placeholder="Enter your password" required error={fieldErrors.password} />
+        {formError && <p className="auth-form-error" role="alert">{formError}</p>}
+        <button type="submit" disabled={submitting} className="auth-submit">
+          {submitting ? "Logging in…" : "Log in"}
+          <span aria-hidden="true">{submitting ? "" : "→"}</span>
         </button>
       </form>
-      <p className="mt-4 text-sm text-center">
-        No account yet?{" "}
-        <Link to="/register" className="text-emerald-400 underline">
-          Create one
-        </Link>
-      </p>
-    </div>
+      <p className="auth-switch">New here? <Link to="/register">Create an account</Link></p>
+      <p className="auth-privacy">Your account keeps your learning and plans in one place.</p>
+    </AuthLayout>
   )
 }
