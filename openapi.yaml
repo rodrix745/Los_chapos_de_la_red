@@ -1,0 +1,1670 @@
+openapi: 3.0.3
+info:
+  title: FinLearn API – Especificación Completa (MVP + Releases 2 y 3)
+  version: 2.0.0
+  description: >
+    Especificación unificada de la API REST para FinLearn (Ingeniería de Software 2 –
+    Universidad Nacional de Colombia). Cubre las 38 Historias de Usuario divididas en:
+    Release 1 (MVP: Autenticación, Educación/Quizzes y Presupuestos en COP),
+    Release 2 (Recuperación de cuenta, Perfil, Gamificación y Administración) y
+    Release 3 (Simulación Financiera de 30 días y Explicaciones con IA Externa).
+    Todos los montos y cálculos son educativos/simulados en COP; el sistema no mueve dinero real.
+servers:
+  - url: https://api.finlearn.edu.co/api/v1
+    description: Producción / Piloto Académico (HTTPS obligatorio)
+  - url: http://localhost:8080/api/v1
+    description: Entorno de desarrollo local
+
+tags:
+  - name: Auth (MVP)
+    description: Registro e inicio de sesión (HU 1.1)
+  - name: Learning (MVP)
+    description: Rutas, módulos, microlecciones, quizzes y progreso educativo (HU 3.1–3.6, HU 3.8)
+  - name: Budgets (MVP)
+    description: Reglas de distribución, categorías y presupuestos mensuales en COP (HU 4.7–4.10)
+  - name: Auth & Profile (R2)
+    description: Recuperación de contraseña y gestión del perfil del usuario (HU 1.2–1.6)
+  - name: Gamification (R2)
+    description: Experiencia (XP), niveles, rachas diarias e insignias (HU 3.7, HU 5.1–5.3)
+  - name: Admin (R2)
+    description: Gestión de usuarios, lecciones, reglas y escenarios sin redespliegue (HU 2.1–2.9, solo ADMIN)
+  - name: Simulations (R3)
+    description: Simulación financiera de 30 días, decisiones e impactos (HU 4.1–4.6)
+  - name: AI Explanations (R3)
+    description: Explicaciones de presupuesto con IA externa y fallback automático (HU 5.4, HU 5.5, BR-37, BR-40)
+
+security:
+  - bearerAuth: []
+
+paths:
+  # ============================================================================
+  # AUTENTICACIÓN Y PERFIL (MVP + R2)
+  # ============================================================================
+  /auth/register:
+    post:
+      tags: [Auth (MVP)]
+      summary: Registrar nuevo aprendiz
+      description: Crea una cuenta con rol LEARNER por defecto y contraseña hasheada (BR-01, BR-03, BR-05).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '201':
+          description: Usuario creado exitosamente.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /auth/login:
+    post:
+      tags: [Auth (MVP)]
+      summary: Iniciar sesión
+      description: Valida credenciales y retorna JWT. Rechaza cuentas desactivadas lógicamente con 403 (BR-05, BR-06).
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '200':
+          description: Autenticación exitosa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AuthResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /auth/password-reset/request:
+    post:
+      tags: [Auth & Profile (R2)]
+      summary: Solicitar recuperación de contraseña (BR-04)
+      description: >
+        Genera un token temporal de un solo uso y envía correo. Siempre responde 200
+        con mensaje genérico sin revelar si el correo existe.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [email]
+              properties:
+                email:
+                  type: string
+                  format: email
+                  example: ana.gomez@unal.edu.co
+      responses:
+        '200':
+          description: Solicitud procesada de forma genérica.
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  message:
+                    type: string
+                    example: Si el correo está registrado, recibirás instrucciones en breve.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+
+  /auth/password-reset/confirm:
+    post:
+      tags: [Auth & Profile (R2)]
+      summary: Confirmar cambio de contraseña con token (BR-04, BR-05)
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [token, new_password]
+              properties:
+                token:
+                  type: string
+                  example: eyJhbGciOi...
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 8
+      responses:
+        '200':
+          description: Contraseña actualizada correctamente.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /users/me:
+    get:
+      tags: [Auth (MVP)]
+      summary: Obtener perfil del usuario autenticado
+      responses:
+        '200':
+          description: Perfil del usuario (sin exponer hash de contraseña).
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    patch:
+      tags: [Auth & Profile (R2)]
+      summary: Actualizar perfil propio (BR-03)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                full_name:
+                  type: string
+                  minLength: 2
+                  example: Ana María Gómez
+      responses:
+        '200':
+          description: Perfil actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProfile'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /users/me/password:
+    patch:
+      tags: [Auth & Profile (R2)]
+      summary: Cambiar contraseña actual (BR-05)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [current_password, new_password]
+              properties:
+                current_password:
+                  type: string
+                  format: password
+                new_password:
+                  type: string
+                  format: password
+                  minLength: 8
+      responses:
+        '200':
+          description: Contraseña actualizada correctamente.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  # ============================================================================
+  # EDUCACIÓN Y EVALUACIONES (MVP)
+  # ============================================================================
+  /learning-paths:
+    get:
+      tags: [Learning (MVP)]
+      summary: Listar rutas de aprendizaje publicadas (BR-15)
+      responses:
+        '200':
+          description: Lista de rutas con sus módulos publicados.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LearningPath'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /modules/{moduleId}/lessons:
+    get:
+      tags: [Learning (MVP)]
+      summary: Listar lecciones de un módulo (BR-09, BR-15)
+      parameters:
+        - $ref: '#/components/parameters/ModuleId'
+      responses:
+        '200':
+          description: Lecciones publicadas con estado de bloqueo y completitud.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/LessonSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /lessons/{lessonId}:
+    get:
+      tags: [Learning (MVP)]
+      summary: Obtener detalle de microlección (BR-09, BR-15)
+      parameters:
+        - $ref: '#/components/parameters/LessonId'
+      responses:
+        '200':
+          description: Contenido completo de la lección.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonDetail'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /lessons/{lessonId}/complete:
+    post:
+      tags: [Learning (MVP)]
+      summary: Marcar lección como completada (BR-09, BR-15)
+      parameters:
+        - $ref: '#/components/parameters/LessonId'
+      responses:
+        '200':
+          description: Progreso actualizado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LessonProgressResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /lessons/{lessonId}/quiz:
+    get:
+      tags: [Learning (MVP)]
+      summary: Obtener cuestionario de una lección (BR-15)
+      parameters:
+        - $ref: '#/components/parameters/LessonId'
+      responses:
+        '200':
+          description: Preguntas y opciones sin revelar respuestas correctas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Quiz'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /quizzes/{quizId}/attempts:
+    post:
+      tags: [Learning (MVP)]
+      summary: Enviar respuestas de quiz y recibir retroalimentación inmediata (BR-10)
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/QuizAttemptRequest'
+      responses:
+        '201':
+          description: Intento evaluado con explicaciones por pregunta.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizAttemptResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /users/me/progress:
+    get:
+      tags: [Learning (MVP)]
+      summary: Consultar resumen de progreso educativo (HU 3.8)
+      responses:
+        '200':
+          description: Resumen de lecciones completadas y últimos intentos de quiz.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserProgressSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================================================
+  # PRESUPUESTOS EN COP (MVP) E IA EXTERNA (R3)
+  # ============================================================================
+  /distribution-rules:
+    get:
+      tags: [Budgets (MVP)]
+      summary: Listar reglas de distribución publicadas (BR-16, BR-33)
+      responses:
+        '200':
+          description: Lista de reglas activas cuya suma de porcentajes es 100%.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/DistributionRule'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /expense-categories:
+    get:
+      tags: [Budgets (MVP)]
+      summary: Listar categorías de gastos fijos (BR-18)
+      responses:
+        '200':
+          description: Lista de categorías disponibles.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ExpenseCategory'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /budgets:
+    get:
+      tags: [Budgets (MVP)]
+      summary: Listar historial de presupuestos del usuario (BR-22)
+      parameters:
+        - name: page
+          in: query
+          schema:
+            type: integer
+            default: 1
+            minimum: 1
+        - name: limit
+          in: query
+          schema:
+            type: integer
+            default: 10
+            maximum: 50
+      responses:
+        '200':
+          description: Historial paginado de planes de presupuesto.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BudgetPlanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+    post:
+      tags: [Budgets (MVP)]
+      summary: Crear plan de presupuesto mensual en COP (BR-14, BR-16, BR-18, BR-19, BR-23)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CreateBudgetRequest'
+      responses:
+        '201':
+          description: Presupuesto calculado y guardado con evaluación de déficit.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetPlanResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /budgets/{budgetId}:
+    get:
+      tags: [Budgets (MVP)]
+      summary: Obtener detalle de un plan de presupuesto propio (BR-22)
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      responses:
+        '200':
+          description: Detalle del presupuesto.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BudgetPlanResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /budgets/{budgetId}/ai-explanation:
+    post:
+      tags: [AI Explanations (R3)]
+      summary: Solicitar explicación con IA externa y fallback automático (BR-37, BR-40)
+      description: >
+        Envía únicamente datos numéricos agregados (cero PII) al servicio externo de IA.
+        Si responde en <= 10s retorna 201 (source: AI). Si excede 10s o falla el proveedor,
+        ejecuta fallback local y retorna 200 (source: FALLBACK).
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [explicit_consent]
+              properties:
+                explicit_consent:
+                  type: boolean
+                  example: true
+      responses:
+        '201':
+          description: Explicación generada exitosamente por IA externa.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExplanationResponse'
+        '200':
+          description: Fallback local aplicado por timeout (> 10s) o fallo externo.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExplanationResponse'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/GatewayTimeout'
+    get:
+      tags: [AI Explanations (R3)]
+      summary: Obtener última explicación persistida del presupuesto (BR-40)
+      parameters:
+        - $ref: '#/components/parameters/BudgetId'
+      responses:
+        '200':
+          description: Última explicación almacenada.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AiExplanationResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  # ============================================================================
+  # GAMIFICACIÓN (R2)
+  # ============================================================================
+  /users/me/gamification:
+    get:
+      tags: [Gamification (R2)]
+      summary: Obtener XP, nivel y racha del aprendiz (BR-13)
+      responses:
+        '200':
+          description: Estado de gamificación del usuario autenticado.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/GamificationStatus'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /users/me/badges:
+    get:
+      tags: [Gamification (R2)]
+      summary: Listar insignias desbloqueadas y disponibles (BR-12)
+      responses:
+        '200':
+          description: Listado de insignias.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/BadgeItem'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  # ============================================================================
+  # ADMINISTRACIÓN (R2 – SOLO ADMIN)
+  # ============================================================================
+  /admin/users:
+    get:
+      tags: [Admin (R2)]
+      summary: Listar usuarios con filtros (BR-03, BR-05)
+      parameters:
+        - name: role
+          in: query
+          schema:
+            type: string
+            enum: [LEARNER, ADMIN]
+        - name: is_active
+          in: query
+          schema:
+            type: boolean
+      responses:
+        '200':
+          description: Lista de usuarios sin exponer contraseñas.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/UserProfile'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+
+  /admin/users/{userId}/role:
+    patch:
+      tags: [Admin (R2)]
+      summary: Cambiar rol de un usuario (BR-03)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [role]
+              properties:
+                role:
+                  type: string
+                  enum: [LEARNER, ADMIN]
+      responses:
+        '200':
+          description: Rol actualizado.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/users/{userId}/status:
+    patch:
+      tags: [Admin (R2)]
+      summary: Desactivar o reactivar lógicamente una cuenta (BR-06)
+      parameters:
+        - name: userId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [is_active]
+              properties:
+                is_active:
+                  type: boolean
+      responses:
+        '200':
+          description: Estado actualizado sin eliminar historial.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /admin/lessons:
+    post:
+      tags: [Admin (R2)]
+      summary: Crear microlección (BR-09)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLessonRequest'
+      responses:
+        '201':
+          description: Lección creada.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/lessons/{id}:
+    put:
+      tags: [Admin (R2)]
+      summary: Editar microlección existente (BR-09)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminLessonRequest'
+      responses:
+        '200':
+          description: Lección actualizada.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/lessons/{id}/publish:
+    patch:
+      tags: [Admin (R2)]
+      summary: Publicar o pasar a borrador una lección (BR-15)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [status]
+              properties:
+                status:
+                  type: string
+                  enum: [DRAFT, PUBLISHED]
+      responses:
+        '200':
+          description: Visibilidad actualizada.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/distribution-rules:
+    post:
+      tags: [Admin (R2)]
+      summary: Crear regla de distribución (BR-16, BR-33)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DistributionRuleRequest'
+      responses:
+        '201':
+          description: Regla creada.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/distribution-rules/{id}:
+    put:
+      tags: [Admin (R2)]
+      summary: Editar regla de distribución (BR-16, BR-33)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DistributionRuleRequest'
+      responses:
+        '200':
+          description: Regla actualizada.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+    delete:
+      tags: [Admin (R2)]
+      summary: Eliminar regla de distribución (RF-17)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '204':
+          description: Regla eliminada.
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /admin/scenarios:
+    post:
+      tags: [Admin (R2)]
+      summary: Crear escenario de simulación (BR-25, BR-33)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminScenarioRequest'
+      responses:
+        '201':
+          description: Escenario creado.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /admin/scenarios/{id}:
+    put:
+      tags: [Admin (R2)]
+      summary: Editar escenario de simulación (BR-25, BR-33)
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/AdminScenarioRequest'
+      responses:
+        '200':
+          description: Escenario actualizado.
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  # ============================================================================
+  # SIMULACIÓN FINANCIERA DE 30 DÍAS (R3)
+  # ============================================================================
+  /simulations/scenarios:
+    get:
+      tags: [Simulations (R3)]
+      summary: Listar escenarios publicados (BR-33)
+      responses:
+        '200':
+          description: Escenarios disponibles para iniciar simulación.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: '#/components/schemas/ScenarioSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /simulations:
+    post:
+      tags: [Simulations (R3)]
+      summary: Iniciar nueva simulación de 30 días (BR-25, BR-29)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [scenario_id]
+              properties:
+                scenario_id:
+                  type: integer
+                  example: 3
+      responses:
+        '201':
+          description: Simulación iniciada en día 1 y estado IN_PROGRESS.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulationState'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /simulations/{simulationId}:
+    get:
+      tags: [Simulations (R3)]
+      summary: Consultar estado actual de una simulación (BR-29)
+      parameters:
+        - $ref: '#/components/parameters/SimulationId'
+      responses:
+        '200':
+          description: Estado actual, métricas y opciones del día.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulationState'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /simulations/{simulationId}/decisions:
+    post:
+      tags: [Simulations (R3)]
+      summary: Registrar decisión del día y avanzar simulación (BR-25, BR-28, BR-29)
+      parameters:
+        - $ref: '#/components/parameters/SimulationId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [day, decision_id]
+              properties:
+                day:
+                  type: integer
+                  minimum: 1
+                  maximum: 30
+                  example: 14
+                decision_id:
+                  type: integer
+                  example: 305
+      responses:
+        '200':
+          description: Decisión aplicada y métricas actualizadas.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/DecisionResult'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /simulations/{simulationId}/summary:
+    get:
+      tags: [Simulations (R3)]
+      summary: Obtener resumen final y bitácora de simulación (BR-28, BR-29)
+      parameters:
+        - $ref: '#/components/parameters/SimulationId'
+      responses:
+        '200':
+          description: Resumen final, puntaje y bitácora.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/SimulationSummary'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          $ref: '#/components/responses/Forbidden'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+
+  parameters:
+    ModuleId:
+      name: moduleId
+      in: path
+      required: true
+      schema:
+        type: integer
+    LessonId:
+      name: lessonId
+      in: path
+      required: true
+      schema:
+        type: integer
+    BudgetId:
+      name: budgetId
+      in: path
+      required: true
+      schema:
+        type: integer
+    SimulationId:
+      name: simulationId
+      in: path
+      required: true
+      schema:
+        type: integer
+
+  responses:
+    BadRequest:
+      description: Petición malformada o tipos de datos inválidos.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Unauthorized:
+      description: Token ausente, expirado o credenciales inválidas.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Forbidden:
+      description: Sin permisos suficientes o cuenta desactivada (BR-03, BR-06).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: Recurso inexistente o no publicado (BR-15, BR-33).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: >
+        Conflicto con el estado actual (email duplicado BR-01, prerrequisito pendiente BR-09,
+        regla en uso RF-17, token usado BR-04 o simulación finalizada HU 4.3).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UnprocessableEntity:
+      description: >
+        Violación de regla de negocio (montos negativos BR-14, suma de regla != 100% BR-16
+        o falta de consentimiento explícito BR-37).
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: Servicio temporalmente no disponible.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    GatewayTimeout:
+      description: Tiempo de espera agotado en servicio externo sin fallback disponible.
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    ErrorResponse:
+      type: object
+      required: [timestamp, status, error, code, message]
+      properties:
+        timestamp:
+          type: string
+          format: date-time
+        status:
+          type: integer
+          example: 422
+        error:
+          type: string
+          example: Unprocessable Entity
+        code:
+          type: string
+          example: BR-14_NEGATIVE_AMOUNT
+        message:
+          type: string
+        details:
+          type: array
+          items:
+            type: object
+            properties:
+              field:
+                type: string
+              issue:
+                type: string
+
+    RegisterRequest:
+      type: object
+      required: [full_name, email, password]
+      properties:
+        full_name:
+          type: string
+          minLength: 2
+          example: Ana Gómez
+        email:
+          type: string
+          format: email
+          example: ana.gomez@unal.edu.co
+        password:
+          type: string
+          format: password
+          minLength: 8
+
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email:
+          type: string
+          format: email
+        password:
+          type: string
+          format: password
+
+    AuthResponse:
+      type: object
+      properties:
+        access_token:
+          type: string
+        token_type:
+          type: string
+          example: Bearer
+        user:
+          $ref: '#/components/schemas/UserProfile'
+
+    UserProfile:
+      type: object
+      properties:
+        id:
+          type: integer
+        full_name:
+          type: string
+        email:
+          type: string
+          format: email
+        role:
+          type: string
+          enum: [LEARNER, ADMIN]
+        is_active:
+          type: boolean
+
+    LearningPath:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        modules:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              title:
+                type: string
+              order_index:
+                type: integer
+
+    LessonSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        prerequisite_lesson_id:
+          type: integer
+          nullable: true
+        is_locked:
+          type: boolean
+        is_completed:
+          type: boolean
+
+    LessonDetail:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        content_markdown:
+          type: string
+        estimated_minutes:
+          type: integer
+        has_quiz:
+          type: boolean
+
+    LessonProgressResponse:
+      type: object
+      properties:
+        lesson_id:
+          type: integer
+        completed:
+          type: boolean
+        completed_at:
+          type: string
+          format: date-time
+
+    Quiz:
+      type: object
+      properties:
+        id:
+          type: integer
+        lesson_id:
+          type: integer
+        questions:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: integer
+              prompt:
+                type: string
+              options:
+                type: array
+                items:
+                  type: object
+                  properties:
+                    id:
+                      type: integer
+                    text:
+                      type: string
+
+    QuizAttemptRequest:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 1
+          items:
+            type: object
+            required: [question_id, selected_option_id]
+            properties:
+              question_id:
+                type: integer
+              selected_option_id:
+                type: integer
+
+    QuizAttemptResponse:
+      type: object
+      properties:
+        attempt_id:
+          type: integer
+        quiz_id:
+          type: integer
+        score_percentage:
+          type: number
+          format: float
+        passed:
+          type: boolean
+        completed_at:
+          type: string
+          format: date-time
+        feedback:
+          type: array
+          items:
+            type: object
+            properties:
+              question_id:
+                type: integer
+              is_correct:
+                type: boolean
+              correct_option_id:
+                type: integer
+                nullable: true
+              explanation:
+                type: string
+
+    UserProgressSummary:
+      type: object
+      properties:
+        completed_lessons_count:
+          type: integer
+        total_published_lessons:
+          type: integer
+        completion_percentage:
+          type: number
+          format: float
+        recent_quiz_attempts:
+          type: array
+          items:
+            type: object
+            properties:
+              quiz_id:
+                type: integer
+              score_percentage:
+                type: number
+              completed_at:
+                type: string
+                format: date-time
+
+    DistributionRule:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: 50/30/20
+        needs_pct:
+          type: integer
+          example: 50
+        wants_pct:
+          type: integer
+          example: 30
+        savings_pct:
+          type: integer
+          example: 20
+
+    DistributionRuleRequest:
+      type: object
+      required: [name, needs_pct, wants_pct, savings_pct]
+      properties:
+        name:
+          type: string
+          example: Regla 50/30/20
+        needs_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 50
+        wants_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 30
+        savings_pct:
+          type: integer
+          minimum: 0
+          maximum: 100
+          example: 20
+
+    ExpenseCategory:
+      type: object
+      properties:
+        id:
+          type: integer
+        name:
+          type: string
+          example: Vivienda
+        bucket:
+          type: string
+          enum: [NEEDS, WANTS, SAVINGS]
+
+    CreateBudgetRequest:
+      type: object
+      required: [month, monthly_income_cop, distribution_rule_id, fixed_expenses]
+      properties:
+        month:
+          type: string
+          pattern: '^\d{4}-(0[1-9]|1[0-2])$'
+          example: '2026-11'
+        monthly_income_cop:
+          type: number
+          minimum: 0
+          example: 2500000
+        distribution_rule_id:
+          type: integer
+          example: 1
+        savings_goal_cop:
+          type: number
+          minimum: 0
+          nullable: true
+          example: 400000
+        fixed_expenses:
+          type: array
+          items:
+            type: object
+            required: [category_id, name, amount_cop]
+            properties:
+              category_id:
+                type: integer
+              name:
+                type: string
+                example: Arriendo
+              amount_cop:
+                type: number
+                minimum: 0
+                example: 1100000
+
+    BudgetPlanResponse:
+      type: object
+      properties:
+        budget_id:
+          type: integer
+        month:
+          type: string
+        monthly_income_cop:
+          type: number
+        rule_applied:
+          $ref: '#/components/schemas/DistributionRule'
+        savings_goal_cop:
+          type: number
+          nullable: true
+        total_fixed_expenses_cop:
+          type: number
+        has_deficit:
+          type: boolean
+        deficit_alerts:
+          type: array
+          items:
+            type: object
+            properties:
+              bucket:
+                type: string
+                enum: [NEEDS, WANTS, SAVINGS]
+              allocated_cop:
+                type: number
+              spent_cop:
+                type: number
+              difference_cop:
+                type: number
+              message:
+                type: string
+        breakdown:
+          type: array
+          items:
+            type: object
+            properties:
+              bucket:
+                type: string
+                enum: [NEEDS, WANTS, SAVINGS]
+              percentage:
+                type: integer
+              allocated_cop:
+                type: number
+              remaining_cop:
+                type: number
+        created_at:
+          type: string
+          format: date-time
+
+    GamificationStatus:
+      type: object
+      properties:
+        total_xp:
+          type: integer
+          example: 450
+        current_level:
+          type: integer
+          example: 3
+        xp_to_next_level:
+          type: integer
+          example: 150
+        current_streak_days:
+          type: integer
+          example: 5
+        longest_streak_days:
+          type: integer
+          example: 12
+
+    BadgeItem:
+      type: object
+      properties:
+        id:
+          type: integer
+        code:
+          type: string
+          example: FIRST_BUDGET
+        name:
+          type: string
+          example: Primer Presupuesto
+        unlocked:
+          type: boolean
+        unlocked_at:
+          type: string
+          format: date-time
+          nullable: true
+
+    AdminLessonRequest:
+      type: object
+      required: [title, content_markdown]
+      properties:
+        title:
+          type: string
+        content_markdown:
+          type: string
+        prerequisite_lesson_id:
+          type: integer
+          nullable: true
+
+    AdminScenarioRequest:
+      type: object
+      required: [title, initial_cash_cop, decisions]
+      properties:
+        title:
+          type: string
+        description:
+          type: string
+        initial_cash_cop:
+          type: number
+        decisions:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: integer
+              prompt:
+                type: string
+              impact_json:
+                type: object
+                additionalProperties: true
+
+    ScenarioSummary:
+      type: object
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        description:
+          type: string
+        initial_cash_cop:
+          type: number
+
+    SimulationMetrics:
+      type: object
+      properties:
+        cash_cop:
+          type: number
+        savings_cop:
+          type: number
+        debt_cop:
+          type: number
+        wellbeing_score:
+          type: integer
+
+    SimulationState:
+      type: object
+      properties:
+        simulation_id:
+          type: integer
+        scenario_id:
+          type: integer
+        day:
+          type: integer
+        status:
+          type: string
+          enum: [IN_PROGRESS, COMPLETED, DISASTER]
+        current_metrics:
+          $ref: '#/components/schemas/SimulationMetrics'
+
+    DecisionResult:
+      type: object
+      properties:
+        simulation_id:
+          type: integer
+        day:
+          type: integer
+        status:
+          type: string
+          enum: [IN_PROGRESS, COMPLETED, DISASTER]
+        impact_applied:
+          type: object
+          additionalProperties:
+            type: number
+        current_metrics:
+          $ref: '#/components/schemas/SimulationMetrics'
+        final_score:
+          type: integer
+          nullable: true
+        message:
+          type: string
+
+    SimulationSummary:
+      type: object
+      properties:
+        simulation_id:
+          type: integer
+        status:
+          type: string
+          enum: [COMPLETED, DISASTER]
+        final_score:
+          type: integer
+        final_metrics:
+          $ref: '#/components/schemas/SimulationMetrics'
+        logs:
+          type: array
+          items:
+            type: object
+            properties:
+              day:
+                type: integer
+              decision_id:
+                type: integer
+              impact_json:
+                type: object
+                additionalProperties: true
+
+    AiExplanationResponse:
+      type: object
+      properties:
+        explanation_id:
+          type: integer
+        budget_id:
+          type: integer
+        source:
+          type: string
+          enum: [AI, FALLBACK]
+        ai_generated:
+          type: boolean
+        display_label:
+          type: string
+          example: Generado por IA
+        fallback_reason:
+          type: string
+          nullable: true
+          example: EXTERNAL_AI_TIMEOUT
+        content:
+          type: string
+        generated_at:
+          type: string
+          format: date-time
