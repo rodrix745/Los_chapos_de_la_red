@@ -16,6 +16,7 @@ import {
 import { learningRouter } from './modules/learning/routes.js'
 import { budgetRouter } from './modules/budgets/routes.js'
 import { gamificationRouter } from './modules/gamification/routes.js'
+import { simulationRouter } from './modules/simulations/routes.js'
 import { requireAuth, requireRole } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 
@@ -44,6 +45,7 @@ export function createApp() {
   v1.use(learningRouter)
   v1.use(budgetRouter)
   v1.use(gamificationRouter)
+  v1.use(simulationRouter)
 
   app.use('/api/v1', v1)
 

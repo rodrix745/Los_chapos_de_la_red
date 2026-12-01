@@ -43,6 +43,13 @@
       "when": 1796105850596,
       "tag": "0005_round_vampiro",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796106136360,
+      "tag": "0006_young_vector",
+      "breakpoints": true
     }
   ]
 }
