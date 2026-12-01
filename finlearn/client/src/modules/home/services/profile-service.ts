@@ -3,5 +3,5 @@ import { api } from "../../../api"
 export type Profile = { id: number; email: string; nickname: string }
 
 export function profileService(signal?: AbortSignal) {
-  return api<Profile>("/me", { signal })
+  return api<Profile>("/users/me", { signal })
 }
