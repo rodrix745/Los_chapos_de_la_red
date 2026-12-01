@@ -1,13 +1,14 @@
 import './settings/env.js'
-import fs from 'node:fs'
 import bcrypt from 'bcrypt'
 import { and, eq } from 'drizzle-orm'
 import { db, pool, migrateToLatest } from './settings/db.js'
 import { users } from './modules/users/schema.js'
-import { learningPaths, learningModules, lessons } from './modules/learning/schema.js'
+import * as learningSchema from './modules/learning/schema.js'
 import { distributionRules, expenseCategories } from './modules/budgets/schema.js'
 import { badges } from './modules/gamification/schema.js'
 import { simulationScenarios } from './modules/simulations/schema.js'
+
+const { learningPaths, learningModules, lessons } = learningSchema
 
 const ADMIN_EMAIL = process.env.SEED_ADMIN_EMAIL || 'admin@finlearn.co'
 const ADMIN_PASSWORD = process.env.SEED_ADMIN_PASSWORD || 'Admin1234!'
@@ -183,6 +184,268 @@ async function seedLearningContent() {
   return { createdPaths, createdModules, createdLessons }
 }
 
+async function seedQuizzes() {
+  const quizzesTable = learningSchema.quizzes
+  const questionsTable = learningSchema.quizQuestions || learningSchema.questions
+  const optionsTable =
+    learningSchema.quizOptions ||
+    learningSchema.questionOptions ||
+    learningSchema.options
+
+  if (!quizzesTable || !questionsTable || !optionsTable) {
+    return { createdQuizzes: 0, createdQuestions: 0, createdOptions: 0 }
+  }
+
+  const questionTextKey =
+    'prompt' in questionsTable
+      ? 'prompt'
+      : 'questionText' in questionsTable
+        ? 'questionText'
+        : 'text'
+
+  const optionTextKey =
+    'text' in optionsTable
+      ? 'text'
+      : 'optionText' in optionsTable
+        ? 'optionText'
+        : 'label'
+
+  const quizzesCatalog = [
+    {
+      lessonTitle: 'Ingresos netos vs. gastos fijos y variables',
+      quizTitle: 'Quiz: Ingresos netos y clasificación de gastos',
+      passingScore: 70,
+      questions: [
+        {
+          prompt: '¿Qué monto debes tomar como base para armar tu presupuesto mensual en COP?',
+          options: [
+            {
+              text: 'El ingreso neto mensual después de descuentos obligatorios de salud y pensión',
+              isCorrect: true,
+            },
+            {
+              text: 'El salario bruto antes de cualquier deducción legal',
+              isCorrect: false,
+            },
+            {
+              text: 'El cupo total disponible en tus tarjetas de crédito',
+              isCorrect: false,
+            },
+          ],
+        },
+        {
+          prompt: '¿Cuál de los siguientes rubros corresponde típicamente a un gasto fijo mensual?',
+          options: [
+            {
+              text: 'El canon de arriendo de vivienda',
+              isCorrect: true,
+            },
+            {
+              text: 'Salidas espontáneas a cine o restaurantes el fin de semana',
+              isCorrect: false,
+            },
+            {
+              text: 'Compras impulsivas en promociones en línea',
+              isCorrect: false,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      lessonTitle: 'Cómo aplicar la regla 50/30/20 en Colombia',
+      quizTitle: 'Quiz: Regla de distribución 50/30/20',
+      passingScore: 70,
+      questions: [
+        {
+          prompt: 'En la regla 50/30/20, ¿qué porcentaje del ingreso neto mensual se destina al ahorro (SAVINGS)?',
+          options: [
+            { text: '20 %', isCorrect: true },
+            { text: '50 %', isCorrect: false },
+            { text: '30 %', isCorrect: false },
+          ],
+        },
+        {
+          prompt: 'Si ganas 2.500.000 COP netos al mes y aplicas la regla 50/30/20, ¿cuánto corresponde al tope de necesidades (NEEDS)?',
+          options: [
+            { text: '1.250.000 COP', isCorrect: true },
+            { text: '750.000 COP', isCorrect: false },
+            { text: '500.000 COP', isCorrect: false },
+          ],
+        },
+      ],
+    },
+    {
+      lessonTitle: 'Construyendo tu fondo de emergencia paso a paso',
+      quizTitle: 'Quiz: Fondo de emergencia y liquidez',
+      passingScore: 70,
+      questions: [
+        {
+          prompt: '¿Cuántos meses de gastos esenciales (NEEDS) se recomienda cubrir con un fondo de emergencia?',
+          options: [
+            { text: 'Entre 3 y 6 meses de gastos esenciales', isCorrect: true },
+            { text: 'Exactamente 1 semana de gastos de entretenimiento', isCorrect: false },
+            { text: 'No es necesario tener fondo si tienes crédito rotativo', isCorrect: false },
+          ],
+        },
+        {
+          prompt: '¿Cuál es la mejor práctica para construir el fondo de emergencia de manera constante?',
+          options: [
+            {
+              text: 'Automatizar la transferencia apenas recibes tu ingreso o quincena',
+              isCorrect: true,
+            },
+            {
+              text: 'Ahorrar únicamente si sobra dinero el último día del mes',
+              isCorrect: false,
+            },
+            {
+              text: 'Invertirlo en activos ilíquidos de alto riesgo sin acceso inmediato',
+              isCorrect: false,
+            },
+          ],
+        },
+      ],
+    },
+    {
+      lessonTitle: 'Interés compuesto y costo real de las compras a cuotas',
+      quizTitle: 'Quiz: Crédito responsable e interés compuesto',
+      passingScore: 70,
+      questions: [
+        {
+          prompt: '¿Qué ocurre con tu flujo de caja futuro cuando difieres gastos cotidianos a varias cuotas con interés?',
+          options: [
+            {
+              text: 'Se reduce tu liquidez mensual futura debido al pago de capital e intereses corrientes',
+              isCorrect: true,
+            },
+            {
+              text: 'Aumenta tu patrimonio neto porque conservas efectivo hoy sin costo',
+              isCorrect: false,
+            },
+            {
+              text: 'Los intereses se condonan automáticamente si compras en fin de semana',
+              isCorrect: false,
+            },
+          ],
+        },
+        {
+          prompt: '¿En qué situación resulta más prudente utilizar financiamiento?',
+          options: [
+            {
+              text: 'Para activos productivos o emergencias planificadas dentro de tu capacidad de pago',
+              isCorrect: true,
+            },
+            {
+              text: 'Para cubrir gastos hormiga recurrentes todos los meses',
+              isCorrect: false,
+            },
+            {
+              text: 'Para pagar las cuotas mínimas de otra tarjeta de crédito indefinidamente',
+              isCorrect: false,
+            },
+          ],
+        },
+      ],
+    },
+  ]
+
+  let createdQuizzes = 0
+  let createdQuestions = 0
+  let createdOptions = 0
+
+  for (const spec of quizzesCatalog) {
+    const [lessonRow] = await db
+      .select({ id: lessons.id })
+      .from(lessons)
+      .where(eq(lessons.title, spec.lessonTitle))
+
+    if (!lessonRow) continue
+
+    let [quizRow] = await db
+      .select()
+      .from(quizzesTable)
+      .where(eq(quizzesTable.lessonId, lessonRow.id))
+
+    if (!quizRow) {
+      const quizValues = {
+        lessonId: lessonRow.id,
+        title: spec.quizTitle,
+        passingScore: spec.passingScore,
+      }
+      if ('status' in quizzesTable) {
+        quizValues.status = 'PUBLISHED'
+      }
+
+      ;[quizRow] = await db
+        .insert(quizzesTable)
+        .values(quizValues)
+        .returning()
+      createdQuizzes += 1
+    }
+
+    for (let qIdx = 0; qIdx < spec.questions.length; qIdx += 1) {
+      const qSpec = spec.questions[qIdx]
+
+      let [questionRow] = await db
+        .select()
+        .from(questionsTable)
+        .where(
+          and(
+            eq(questionsTable.quizId, quizRow.id),
+            eq(questionsTable[questionTextKey], qSpec.prompt),
+          ),
+        )
+
+      if (!questionRow) {
+        const questionValues = {
+          quizId: quizRow.id,
+          [questionTextKey]: qSpec.prompt,
+        }
+        if ('orderIndex' in questionsTable) {
+          questionValues.orderIndex = qIdx + 1
+        }
+
+        ;[questionRow] = await db
+          .insert(questionsTable)
+          .values(questionValues)
+          .returning()
+        createdQuestions += 1
+      }
+
+      for (let oIdx = 0; oIdx < qSpec.options.length; oIdx += 1) {
+        const oSpec = qSpec.options[oIdx]
+
+        const [existingOption] = await db
+          .select({ id: optionsTable.id })
+          .from(optionsTable)
+          .where(
+            and(
+              eq(optionsTable.questionId, questionRow.id),
+              eq(optionsTable[optionTextKey], oSpec.text),
+            ),
+          )
+
+        if (!existingOption) {
+          const optionValues = {
+            questionId: questionRow.id,
+            [optionTextKey]: oSpec.text,
+            isCorrect: oSpec.isCorrect,
+          }
+          if ('orderIndex' in optionsTable) {
+            optionValues.orderIndex = oIdx + 1
+          }
+
+          await db.insert(optionsTable).values(optionValues)
+          createdOptions += 1
+        }
+      }
+    }
+  }
+
+  return { createdQuizzes, createdQuestions, createdOptions }
+}
+
 async function seedDistributionRules() {
   const rules = [
     { name: '50/30/20 Clásica', needsPct: 50, wantsPct: 30, savingsPct: 20 },
@@ -336,6 +599,7 @@ async function main() {
 
   const newUsers = await seedUsers()
   const learningSummary = await seedLearningContent()
+  const quizSummary = await seedQuizzes()
   const newRules = await seedDistributionRules()
   const newCategories = await seedExpenseCategories()
   const newBadges = await seedBadges()
@@ -345,6 +609,9 @@ async function main() {
   console.log(`- Usuarios nuevos: ${newUsers} (Admin: ${ADMIN_EMAIL} | Aprendiz: ${LEARNER_EMAIL})`)
   console.log(
     `- Aprendizaje nuevo: ${learningSummary.createdPaths} rutas, ${learningSummary.createdModules} módulos, ${learningSummary.createdLessons} lecciones`,
+  )
+  console.log(
+    `- Quizzes nuevos: ${quizSummary.createdQuizzes} (${quizSummary.createdQuestions} preguntas, ${quizSummary.createdOptions} opciones)`,
   )
   console.log(`- Reglas de distribución nuevas: ${newRules}`)
   console.log(`- Categorías de gasto nuevas: ${newCategories}`)
