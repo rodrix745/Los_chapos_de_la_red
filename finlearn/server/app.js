@@ -1,4 +1,5 @@
 import express from 'express'
+import fs from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import swaggerUi from 'swagger-ui-express'
@@ -21,12 +22,41 @@ import { requireAuth, requireRole } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const openapiDocument = YAML.load(path.resolve(__dirname, '../docs/openapi.yaml'))
+const localSpecPath = path.resolve(__dirname, './openapi.yaml')
+const docsSpecPath = path.resolve(__dirname, '../docs/openapi.yaml')
+const specPath = fs.existsSync(localSpecPath) ? localSpecPath : docsSpecPath
+const openapiDocument = YAML.load(specPath)
 
 export function createApp() {
   const app = express()
+
+  app.use((req, res, next) => {
+    const origin = req.headers.origin
+    if (origin) {
+      res.setHeader('Access-Control-Allow-Origin', origin)
+      res.setHeader('Vary', 'Origin')
+    } else {
+      res.setHeader('Access-Control-Allow-Origin', '*')
+    }
+    res.setHeader('Access-Control-Allow-Methods', 'GET,POST,PUT,PATCH,DELETE,OPTIONS')
+    res.setHeader('Access-Control-Allow-Headers', 'Content-Type, Authorization')
+    if (req.method === 'OPTIONS') {
+      return res.sendStatus(204)
+    }
+    return next()
+  })
+
   app.use(express.json())
   app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument))
+
+  app.get('/', (req, res) => {
+    res.status(200).json({
+      service: 'FinLearn API',
+      status: 'ok',
+      docs: '/api/docs',
+      base_url: '/api/v1',
+    })
+  })
 
   const v1 = express.Router()
   v1.post('/auth/register', register)
