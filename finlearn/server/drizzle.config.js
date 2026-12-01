@@ -1,7 +1,7 @@
 import { defineConfig } from 'drizzle-kit'
 
 export default defineConfig({
-  schema: './modules/**/schema.js',
   out: './drizzle',
+  schema: './modules/**/schema.js',
   dialect: 'postgresql',
 })
