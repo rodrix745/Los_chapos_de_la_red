@@ -6,6 +6,8 @@ import YAML from 'yamljs'
 import { register } from './modules/users/register.js'
 import { login } from './modules/users/login.js'
 import { profile } from './modules/users/profile.js'
+import { updateProfile, changePassword } from './modules/users/profile-update.js'
+import { requestPasswordReset, confirmPasswordReset } from './modules/users/password-reset.js'
 import {
   listAdminUsers,
   updateAdminUserRole,
@@ -27,7 +29,12 @@ export function createApp() {
   const v1 = express.Router()
   v1.post('/auth/register', register)
   v1.post('/auth/login', login)
+  v1.post('/auth/password-reset/request', requestPasswordReset)
+  v1.post('/auth/password-reset/confirm', confirmPasswordReset)
+
   v1.get('/users/me', requireAuth, profile)
+  v1.patch('/users/me', requireAuth, updateProfile)
+  v1.patch('/users/me/password', requireAuth, changePassword)
 
   v1.get('/admin/users', requireAuth, requireRole('admin'), listAdminUsers)
   v1.patch('/admin/users/:userId/role', requireAuth, requireRole('admin'), updateAdminUserRole)
