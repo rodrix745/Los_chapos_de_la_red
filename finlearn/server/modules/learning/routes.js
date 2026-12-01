@@ -1,5 +1,5 @@
 import express from 'express'
-import { requireAuth } from '../../middleware/auth.js'
+import { requireAuth, requireRole } from '../../middleware/auth.js'
 import {
   listLearningPaths,
   listModuleLessons,
@@ -9,6 +9,11 @@ import {
   submitQuizAttempt,
   getUserProgressSummary,
 } from './handlers.js'
+import {
+  createAdminLesson,
+  updateAdminLesson,
+  publishAdminLesson,
+} from './admin-handlers.js'
 
 export const learningRouter = express.Router()
 
@@ -19,3 +24,7 @@ learningRouter.post('/lessons/:lessonId/complete', requireAuth, completeLesson)
 learningRouter.get('/lessons/:lessonId/quiz', requireAuth, getLessonQuiz)
 learningRouter.post('/quizzes/:quizId/attempts', requireAuth, submitQuizAttempt)
 learningRouter.get('/users/me/progress', requireAuth, getUserProgressSummary)
+
+learningRouter.post('/admin/lessons', requireAuth, requireRole('admin'), createAdminLesson)
+learningRouter.put('/admin/lessons/:id', requireAuth, requireRole('admin'), updateAdminLesson)
+learningRouter.patch('/admin/lessons/:id/publish', requireAuth, requireRole('admin'), publishAdminLesson)
