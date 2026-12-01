@@ -1,4 +1,4 @@
-import { pgTable, serial, text } from 'drizzle-orm/pg-core'
+import { pgTable, serial, text, boolean } from 'drizzle-orm/pg-core'
 
 export const users = pgTable('users', {
   id: serial('id').primaryKey(),
@@ -7,4 +7,5 @@ export const users = pgTable('users', {
   password: text('password').notNull(),
   // 'player' (default) or 'admin'; no self-service promotion.
   role: text('role').notNull().default('player'),
+  isActive: boolean('is_active').notNull().default(true),
 })

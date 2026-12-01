@@ -1,5 +1,5 @@
 import express from 'express'
-import { requireAuth } from '../../middleware/auth.js'
+import { requireAuth, requireRole } from '../../middleware/auth.js'
 import {
   listDistributionRules,
   listExpenseCategories,
@@ -7,6 +7,11 @@ import {
   listBudgets,
   getBudgetDetail,
 } from './handlers.js'
+import {
+  createDistributionRule,
+  updateDistributionRule,
+  deleteDistributionRule,
+} from './admin-handlers.js'
 
 export const budgetRouter = express.Router()
 
@@ -15,3 +20,7 @@ budgetRouter.get('/expense-categories', requireAuth, listExpenseCategories)
 budgetRouter.get('/budgets', requireAuth, listBudgets)
 budgetRouter.post('/budgets', requireAuth, createBudget)
 budgetRouter.get('/budgets/:budgetId', requireAuth, getBudgetDetail)
+
+budgetRouter.post('/admin/distribution-rules', requireAuth, requireRole('admin'), createDistributionRule)
+budgetRouter.put('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), updateDistributionRule)
+budgetRouter.delete('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), deleteDistributionRule)

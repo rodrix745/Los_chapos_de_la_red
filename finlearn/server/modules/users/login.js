@@ -6,7 +6,6 @@ import { db } from '../../settings/db.js'
 import { users } from './schema.js'
 import { fieldErrors } from './field-errors.js'
 import { ApiError } from '../../middleware/errors.js'
-
 import { JWT_SECRET, ACCESS_TOKEN_LIFETIME } from '../../settings/env.js'
 
 const loginSchema = z.object({
@@ -26,6 +25,9 @@ export async function login(req, res) {
     : false
   if (!passwordMatches) {
     throw new ApiError(401, 'Wrong email or password')
+  }
+  if (!user.isActive) {
+    throw new ApiError(403, 'Account is deactivated')
   }
   const token = jwt.sign({ sub: user.id }, JWT_SECRET, { expiresIn: ACCESS_TOKEN_LIFETIME })
   res.status(200).json({

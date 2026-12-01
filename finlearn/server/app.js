@@ -6,9 +6,14 @@ import YAML from 'yamljs'
 import { register } from './modules/users/register.js'
 import { login } from './modules/users/login.js'
 import { profile } from './modules/users/profile.js'
+import {
+  listAdminUsers,
+  updateAdminUserRole,
+  updateAdminUserStatus,
+} from './modules/users/admin-handlers.js'
 import { learningRouter } from './modules/learning/routes.js'
 import { budgetRouter } from './modules/budgets/routes.js'
-import { requireAuth } from './middleware/auth.js'
+import { requireAuth, requireRole } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -23,6 +28,11 @@ export function createApp() {
   v1.post('/auth/register', register)
   v1.post('/auth/login', login)
   v1.get('/users/me', requireAuth, profile)
+
+  v1.get('/admin/users', requireAuth, requireRole('admin'), listAdminUsers)
+  v1.patch('/admin/users/:userId/role', requireAuth, requireRole('admin'), updateAdminUserRole)
+  v1.patch('/admin/users/:userId/status', requireAuth, requireRole('admin'), updateAdminUserStatus)
+
   v1.use(learningRouter)
   v1.use(budgetRouter)
 

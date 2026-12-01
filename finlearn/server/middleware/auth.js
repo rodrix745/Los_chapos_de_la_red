@@ -16,18 +16,25 @@ export async function requireAuth(req, res, next) {
     return next(new ApiError(401, SESSION_ERROR))
   }
   const [user] = await db
-    .select({ id: users.id, email: users.email, nickname: users.nickname, role: users.role })
+    .select({
+      id: users.id,
+      email: users.email,
+      nickname: users.nickname,
+      role: users.role,
+      isActive: users.isActive,
+    })
     .from(users)
     .where(eq(users.id, payload.sub))
   if (!user) {
     return next(new ApiError(401, SESSION_ERROR))
   }
-  req.user = user
+  if (!user.isActive) {
+    return next(new ApiError(403, 'Account is deactivated'))
+  }
+  req.user = { id: user.id, email: user.email, nickname: user.nickname, role: user.role }
   next()
 }
 
-// The role comes from the DB on every request (not from token claims), so
-// promoting or demoting applies without waiting for the token to expire.
 export function requireRole(...roles) {
   return (req, res, next) => {
     if (!req.user || !roles.includes(req.user.role)) {
