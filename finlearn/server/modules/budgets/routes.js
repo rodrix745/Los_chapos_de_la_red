@@ -12,6 +12,10 @@ import {
   updateDistributionRule,
   deleteDistributionRule,
 } from './admin-handlers.js'
+import {
+  createBudgetAiExplanation,
+  getBudgetAiExplanation,
+} from './ai-handlers.js'
 
 export const budgetRouter = express.Router()
 
@@ -20,6 +24,8 @@ budgetRouter.get('/expense-categories', requireAuth, listExpenseCategories)
 budgetRouter.get('/budgets', requireAuth, listBudgets)
 budgetRouter.post('/budgets', requireAuth, createBudget)
 budgetRouter.get('/budgets/:budgetId', requireAuth, getBudgetDetail)
+budgetRouter.post('/budgets/:budgetId/ai-explanation', requireAuth, createBudgetAiExplanation)
+budgetRouter.get('/budgets/:budgetId/ai-explanation', requireAuth, getBudgetAiExplanation)
 
 budgetRouter.post('/admin/distribution-rules', requireAuth, requireRole('admin'), createDistributionRule)
 budgetRouter.put('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), updateDistributionRule)

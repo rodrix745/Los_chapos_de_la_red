@@ -54,3 +54,16 @@ export const budgetFixedExpenses = pgTable('budget_fixed_expenses', {
   name: text('name').notNull(),
   amountCop: doublePrecision('amount_cop').notNull(),
 })
+
+export const budgetAiExplanations = pgTable('budget_ai_explanations', {
+  id: serial('id').primaryKey(),
+  budgetId: integer('budget_id')
+    .notNull()
+    .unique()
+    .references(() => budgets.id, { onDelete: 'cascade' }),
+  source: text('source').notNull(), // 'EXTERNAL_AI' | 'LOCAL_FALLBACK'
+  fallbackUsed: boolean('fallback_used').notNull().default(false),
+  summary: text('summary').notNull(),
+  recommendationsJson: jsonb('recommendations_json').notNull(),
+  generatedAt: timestamp('generated_at', { withTimezone: true }).notNull().defaultNow(),
+})
