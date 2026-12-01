@@ -7,6 +7,7 @@ import { register } from './modules/users/register.js'
 import { login } from './modules/users/login.js'
 import { profile } from './modules/users/profile.js'
 import { learningRouter } from './modules/learning/routes.js'
+import { budgetRouter } from './modules/budgets/routes.js'
 import { requireAuth } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 
@@ -23,6 +24,7 @@ export function createApp() {
   v1.post('/auth/login', login)
   v1.get('/users/me', requireAuth, profile)
   v1.use(learningRouter)
+  v1.use(budgetRouter)
 
   app.use('/api/v1', v1)
 

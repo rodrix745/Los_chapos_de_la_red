@@ -15,6 +15,13 @@
       "when": 1796103676734,
       "tag": "0001_shocking_ezekiel",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1796104804308,
+      "tag": "0002_little_sabretooth",
+      "breakpoints": true
     }
   ]
 }
