@@ -27,7 +27,7 @@ afterAll(async () => {
 
 it('role: a player hitting an admin-only route → responds 403 with a message', async () => {
   const register = await request(app)
-    .post('/api/register')
+    .post('/api/v1/auth/register')
     .send({ email: 'player@email.com', nickname: 'playerly', password: 'player-pass' })
   expect(register.status).toBe(201) // sanity: registration defaults to the player role
   expect(register.body.user.role).toBe('player')
@@ -52,7 +52,7 @@ it('role: without a token the guard refuses before checking the role → 401', a
 // the token, so promoting or demoting applies without re-login.
 it('role: promoting and demoting a user applies immediately with the same token', async () => {
   const register = await request(app)
-    .post('/api/register')
+    .post('/api/v1/auth/register')
     .send({ email: 'promoted@email.com', nickname: 'promotely', password: 'promoted-pass' })
   expect(register.status).toBe(201)
   const token = register.body.token
