@@ -10,7 +10,7 @@ import { requireAuth } from './middleware/auth.js'
 import { errorHandler, notFound } from './middleware/errors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
-const openapiDocument = YAML.load(path.resolve(__dirname, '../../docs/openapi.yaml'))
+const openapiDocument = YAML.load(path.resolve(__dirname, '../docs/openapi.yaml'))
 export function createApp() {
   const app = express()
   app.use(express.json())
