@@ -24,8 +24,11 @@ import { errorHandler, notFound } from './middleware/errors.js'
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
 const localSpecPath = path.resolve(__dirname, './openapi.yaml')
 const docsSpecPath = path.resolve(__dirname, '../docs/openapi.yaml')
-const specPath = fs.existsSync(localSpecPath) ? localSpecPath : docsSpecPath
-const openapiDocument = YAML.load(specPath)
+const specPath = [localSpecPath, docsSpecPath].find((p) => fs.existsSync(p))
+const openapiDocument = specPath ? YAML.load(specPath) : null
+if (!openapiDocument) {
+  console.warn('OpenAPI spec no encontrada; /api/docs deshabilitado')
+}
 
 export function createApp() {
   const app = express()
@@ -47,13 +50,15 @@ export function createApp() {
   })
 
   app.use(express.json())
-  app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument))
+  if (openapiDocument) {
+    app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(openapiDocument))
+  }
 
   app.get('/', (req, res) => {
     res.status(200).json({
       service: 'FinLearn API',
       status: 'ok',
-      docs: '/api/docs',
+      docs: openapiDocument ? '/api/docs' : null,
       base_url: '/api/v1',
     })
   })

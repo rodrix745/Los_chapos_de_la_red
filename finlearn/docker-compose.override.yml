@@ -14,7 +14,7 @@ services:
       PORT: ${PORT:-8000}
     volumes:
       - ./server:/app
-      # Los node_modules del contenedor ganan sobre los del bind mount
+      - ./docs:/docs:ro
       - /app/node_modules
     ports:
       - "${PORT:-8000}:${PORT:-8000}"
