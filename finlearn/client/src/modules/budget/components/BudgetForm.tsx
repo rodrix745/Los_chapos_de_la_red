@@ -1,9 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from "react"
-import { isApiError } from "../../../api"
 import { BUCKET_LABELS, currentMonth } from "../models/format"
 import {
-  createBudget,
-  type Budget,
+  type BudgetInput,
   type DistributionRule,
   type ExpenseCategory,
 } from "../services/budget-service"
@@ -13,7 +11,7 @@ type ExpenseRow = { key: number; categoryId: string; name: string; amount: strin
 type BudgetFormProps = {
   rules: DistributionRule[]
   categories: ExpenseCategory[]
-  onCreated: (budget: Budget) => void
+  onPreview: (input: BudgetInput, rule: DistributionRule) => void
 }
 
 // Empty → null, otherwise a finite non-negative number or NaN (invalid).
@@ -26,7 +24,7 @@ function parseAmount(raw: string): number | null {
 
 const NEGATIVE_OR_INVALID = "Enter a positive number in COP, without dots or symbols."
 
-export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
+export function BudgetForm({ rules, categories, onPreview }: BudgetFormProps) {
   const [month, setMonth] = useState(currentMonth())
   const [income, setIncome] = useState("")
   const [savingsGoal, setSavingsGoal] = useState("")
@@ -35,8 +33,6 @@ export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
     { key: 1, categoryId: categories[0] ? String(categories[0].id) : "", name: "", amount: "" },
   ])
   const [fieldErrors, setFieldErrors] = useState<Record<string, string>>({})
-  const [formError, setFormError] = useState<string | null>(null)
-  const [submitting, setSubmitting] = useState(false)
 
   const selectedRule = rules.find((rule) => String(rule.id) === ruleId)
 
@@ -60,9 +56,8 @@ export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
     setRows((current) => current.filter((row) => row.key !== key))
   }
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    setFormError(null)
 
     // HU 4.4: reject negative or malformed amounts before calling the server.
     const errors: Record<string, string> = {}
@@ -73,6 +68,7 @@ export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
     const goalValue = parseAmount(savingsGoal)
     if (goalValue !== null && Number.isNaN(goalValue)) errors.savingsGoal = NEGATIVE_OR_INVALID
 
+    if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) errors.month = "Choose a valid month."
     if (!selectedRule) errors.rule = "Choose a distribution rule."
 
     const expenses = rows
@@ -81,43 +77,30 @@ export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
         const amount = parseAmount(row.amount)
         if (row.name.trim() === "") errors[`row-${row.key}`] = "Give this expense a name."
         else if (amount === null || Number.isNaN(amount)) errors[`row-${row.key}`] = NEGATIVE_OR_INVALID
+        if (!categories.some(({ id }) => String(id) === row.categoryId)) errors[`row-${row.key}`] = "Choose a valid expense category."
         return { category_id: Number(row.categoryId), name: row.name.trim(), amount_cop: amount ?? 0 }
       })
 
     setFieldErrors(errors)
     if (Object.keys(errors).length > 0 || incomeValue === null || !selectedRule) return
 
-    setSubmitting(true)
-    try {
-      const budget = await createBudget({
-        month,
-        monthly_income_cop: incomeValue,
-        distribution_rule_id: selectedRule.id,
-        savings_goal_cop: goalValue,
-        fixed_expenses: expenses,
-      })
-      onCreated(budget)
-    } catch (error) {
-      if (isApiError(error) && error.status === 400 && error.data.errors) {
-        setFormError(Object.values(error.data.errors).join(" "))
-      } else if (isApiError(error) && error.data.message) {
-        setFormError(error.data.message)
-      } else {
-        setFormError("We could not calculate your budget. Please try again.")
-      }
-    } finally {
-      setSubmitting(false)
-    }
+    onPreview({
+      month,
+      monthly_income_cop: incomeValue,
+      distribution_rule_id: selectedRule.id,
+      savings_goal_cop: goalValue,
+      fixed_expenses: expenses,
+    }, selectedRule)
   }
 
   return (
-    <form className="budget-card budget-form" onSubmit={handleSubmit} noValidate aria-busy={submitting}>
+    <form className="budget-card budget-form" onSubmit={handleSubmit} noValidate>
       <div className="budget-grid-2">
         <Field id="income" label="Net monthly income" error={fieldErrors.income}>
           <input id="income" inputMode="numeric" placeholder="2000000" value={income} onChange={(e) => setIncome(e.target.value)} aria-invalid={fieldErrors.income ? true : undefined} aria-describedby={fieldErrors.income ? "income-error" : undefined} />
         </Field>
-        <Field id="month" label="Month">
-          <input id="month" type="month" required value={month} onChange={(e) => setMonth(e.target.value)} />
+        <Field id="month" label="Month" error={fieldErrors.month}>
+          <input id="month" type="month" required aria-invalid={Boolean(fieldErrors.month)} aria-describedby={fieldErrors.month ? "month-error" : undefined} value={month} onChange={(e) => setMonth(e.target.value)} />
         </Field>
       </div>
 
@@ -170,17 +153,15 @@ export function BudgetForm({ rules, categories, onCreated }: BudgetFormProps) {
 
       {selectedRule && (
         <div className="budget-paint-banner">
-          <strong>
-            Needs {selectedRule.needs_pct}% · Wants {selectedRule.wants_pct}% · Savings {selectedRule.savings_pct}%
-          </strong>
-          <span>Your fixed expenses count inside their category.</span>
+          <div>
+            <strong>Needs {selectedRule.needs_pct}% · Wants {selectedRule.wants_pct}% · Savings {selectedRule.savings_pct}%</strong>
+            <span>Your fixed expenses count inside their category.</span>
+          </div>
         </div>
       )}
 
-      {formError && <p className="auth-form-error" role="alert">{formError}</p>}
-
-      <button type="submit" className="budget-primary" disabled={submitting}>
-        {submitting ? "Calculating…" : "Calculate my budget"} <span aria-hidden="true">{submitting ? "" : "→"}</span>
+      <button type="submit" className="budget-primary">
+        Calculate my budget <span aria-hidden="true">→</span>
       </button>
     </form>
   )

@@ -64,6 +64,10 @@ export function createBudget(input: BudgetInput) {
   return api<Budget>("/budgets", { method: "POST", body: input })
 }
 
+export function listBudgets(signal?: AbortSignal) {
+  return api<Budget[]>("/budgets", { signal })
+}
+
 export function getBudget(budgetId: number, signal?: AbortSignal) {
   return api<Budget>(`/budgets/${budgetId}`, { signal })
 }

@@ -1,3 +1,8 @@
+import { BudgetDistributionChart, type BudgetAllocation } from './modules/budget/components/BudgetDistributionChart';
+import './modules/budget/components/budget-preview.css';
+import type { Budget as BudgetRecord, DistributionRule, ExpenseCategory } from './modules/budget/services/budget-service';
+import { finlearnLogo, paintAtlas } from './assets';
+import { Markdown } from './modules/learn/components/Markdown';
 import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 
 // ============================================================================
@@ -22,10 +27,10 @@ const THEME_STORAGE_KEY = 'finlearn_ui_theme';
 type ThemeMode = 'dark' | 'light';
 
 function getStoredTheme(): ThemeMode {
-  if (typeof window === 'undefined') return 'dark';
+  if (typeof window === 'undefined') return 'light';
   const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
   if (saved === 'light' || saved === 'dark') return saved;
-  return 'dark';
+  return 'light';
 }
 
 function getStoredToken(): string | null {
@@ -125,17 +130,9 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const errObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
-    // 400 validation errors come as { errors: { field: message } }.
-    const fieldMessages =
-      errObj.errors && typeof errObj.errors === 'object'
-        ? Object.values(errObj.errors as Record<string, unknown>)
-            .filter((v): v is string => typeof v === 'string')
-            .join(' ')
-        : '';
     const msg =
       (typeof errObj.message === 'string' && errObj.message) ||
       (typeof errObj.error === 'string' && errObj.error) ||
-      fieldMessages ||
       `Error HTTP ${response.status}`;
     throw new ApiError(msg, response.status, raw);
   }
@@ -168,7 +165,9 @@ interface GamificationSummary {
   level: number;
   next_level_xp?: number;
   streak_days?: number;
-  current_streak?: number;
+  current_streak_days?: number;
+  total_xp?: number;
+  current_level?: number;
 }
 
 interface BadgeItem {
@@ -182,6 +181,7 @@ interface BadgeItem {
 }
 
 interface LessonSummary {
+  is_locked?: boolean;
   id: string;
   title: string;
   summary?: string;
@@ -207,8 +207,32 @@ interface LearningPath {
 }
 
 interface LessonDetail extends LessonSummary {
+  path_title: string;
+  position_in_module: number;
+  has_quiz: boolean;
+  content_markdown: string;
+  estimated_minutes: number;
   content: string;
   quiz?: { id: string; title?: string } | null;
+}
+
+// The catalog returns module totals. Individual lessons come from the module endpoint.
+async function loadPaths(): Promise<LearningPath[]> {
+  const paths = await apiRequest<LearningPath[]>('/learning-paths');
+  return Promise.all(paths.map(async (path) => ({
+    ...path,
+    modules: await Promise.all((path.modules ?? []).map(async (module) => {
+      const rows = await apiRequest<Array<LessonSummary & { estimated_minutes: number; is_completed: boolean }>>(
+        `/modules/${module.id}/lessons`
+      );
+      return {
+        ...module,
+        lessons: rows.map(row => ({
+          ...row, duration_minutes: row.estimated_minutes, completed: row.is_completed,
+        })),
+      };
+    })),
+  })));
 }
 
 interface QuizOption {
@@ -231,7 +255,8 @@ interface QuizDetail {
 }
 
 interface QuizAttemptResult {
-  score: number;
+  score_percentage: number;
+  xp_awarded: number;
   passed: boolean;
   xp_earned?: number;
   feedback?: Array<{
@@ -241,41 +266,11 @@ interface QuizAttemptResult {
   }>;
 }
 
-interface DistributionRule {
-  id: number | string;
-  name: string;
-  needs_pct: number;
-  wants_pct: number;
-  savings_pct: number;
-}
-
-type BudgetBucket = 'NEEDS' | 'WANTS' | 'SAVINGS';
-
-interface ExpenseCategory {
-  id: number;
-  name: string;
-  bucket: BudgetBucket;
-}
-
-// Shape returned by POST/GET /budgets (server/modules/budgets/handlers.js).
-interface BudgetRecord {
-  budget_id: number;
-  month: string; // YYYY-MM
-  monthly_income_cop: number;
-  rule_applied?: DistributionRule;
-  savings_goal_cop?: number | null;
-  total_fixed_expenses_cop?: number;
-  has_deficit?: boolean;
-}
-
-// Shape returned by POST/GET /budgets/:budgetId/ai-explanation.
 interface AiExplanation {
-  budget_id?: number;
   source: 'EXTERNAL_AI' | 'LOCAL_FALLBACK' | string;
-  fallback_used?: boolean;
   summary: string;
   recommendations: string[];
-  generated_at?: string;
+  created_at?: string;
 }
 
 interface SimulationScenario {
@@ -288,17 +283,8 @@ interface SimulationScenario {
   initial_debt_cop?: number;
 }
 
-interface SimulationChoiceOption {
-  id?: string;
-  code?: string;
-  choice?: string;
-  label: string;
-  description?: string;
-  impacts?: string[];
-}
-
 interface SimulationState {
-  id: string;
+  simulation_id: number;
   scenario_id?: string;
   current_day: number;
   status: 'IN_PROGRESS' | 'COMPLETED' | 'FAILED' | string;
@@ -306,23 +292,13 @@ interface SimulationState {
   savings_cop: number;
   debt_cop: number;
   wellbeing_score?: number;
-  daily_event?: {
-    title?: string;
-    description?: string;
-    prompt?: string;
-    options?: SimulationChoiceOption[];
-  };
-  last_feedback?: string;
+  day_prompt: string;
+  available_decisions: { id: number; label: string }[];
 }
 
 interface SimulationSummary {
-  score: number;
-  diagnosis: string;
-  xp_earned?: number;
-  final_balance_cop?: number;
-  final_savings_cop?: number;
-  final_debt_cop?: number;
-  unlocked_badges?: BadgeItem[];
+  final_score: number;
+  recommendations: string[];
 }
 
 // ============================================================================
@@ -345,125 +321,24 @@ function getRuntimeAssetOverrides(): FinLearnAssetOverrides {
   );
 }
 
-const RUNTIME_ASSETS = getRuntimeAssetOverrides();
+const RUNTIME_ASSETS = {
+  limeTextureUrl: paintAtlas,
+  oceanTextureUrl: paintAtlas,
+  ...getRuntimeAssetOverrides(),
+};
 
-/**
- * Textura pictórica en tonos amarillo-lima-verde bosque
- */
-function LimePaintTexture({ className = '' }: { className?: string }) {
-  const [imgFailed, setImgFailed] = useState(false);
+function PaintTexture({ variant, className = '' }: { variant: 'lime' | 'ocean'; className?: string }) {
+  const source = variant === 'lime' ? RUNTIME_ASSETS.limeTextureUrl : RUNTIME_ASSETS.oceanTextureUrl;
 
-  if (RUNTIME_ASSETS.limeTextureUrl && !imgFailed) {
-    return (
-      <img
-        src={RUNTIME_ASSETS.limeTextureUrl}
-        alt=""
-        aria-hidden="true"
-        onError={() => setImgFailed(true)}
-        className={`object-cover pointer-events-none ${className}`}
-      />
-    );
-  }
   return (
-    <svg
-      viewBox="0 0 600 600"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`pointer-events-none ${className}`}
-    >
-      <defs>
-        <linearGradient id="fl-lime-base" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#D9F99D" />
-          <stop offset="45%" stopColor="#FDE047" />
-          <stop offset="100%" stopColor="#65A30D" />
-        </linearGradient>
-        <radialGradient id="fl-lime-glow" cx="30%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#FEF9C3" stopOpacity="0.85" />
-          <stop offset="60%" stopColor="#A3E635" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#15803D" stopOpacity="0.3" />
-        </radialGradient>
-      </defs>
-      <rect width="600" height="600" fill="url(#fl-lime-base)" />
-      <rect width="600" height="600" fill="url(#fl-lime-glow)" />
-      <path
-        d="M-50 180C110 90 270 310 650 140L650 380C320 510 140 310 -50 430Z"
-        fill="#EAB308"
-        opacity="0.38"
-      />
-      <path
-        d="M-30 390C190 290 380 510 640 330L640 620L-30 620Z"
-        fill="#4D7C0F"
-        opacity="0.34"
-      />
-      <path
-        d="M80 -20C210 140 120 340 310 620L170 620C20 380 90 160 -20 -20Z"
-        fill="#ECFCCB"
-        opacity="0.45"
-      />
-    </svg>
+    <span className={`fl-paint-texture ${className}`} data-paint={variant} aria-hidden="true">
+      {source && source !== paintAtlas && (
+        <img src={source} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+      )}
+    </span>
   );
 }
 
-/**
- * Textura pictórica en tonos azul-turquesa-esmeralda oceánico
- */
-function OceanPaintTexture({ className = '' }: { className?: string }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  if (RUNTIME_ASSETS.oceanTextureUrl && !imgFailed) {
-    return (
-      <img
-        src={RUNTIME_ASSETS.oceanTextureUrl}
-        alt=""
-        aria-hidden="true"
-        onError={() => setImgFailed(true)}
-        className={`object-cover pointer-events-none ${className}`}
-      />
-    );
-  }
-  return (
-    <svg
-      viewBox="0 0 600 600"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`pointer-events-none ${className}`}
-    >
-      <defs>
-        <linearGradient id="fl-ocean-base" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#A5F3FC" />
-          <stop offset="48%" stopColor="#0284C7" />
-          <stop offset="100%" stopColor="#047857" />
-        </linearGradient>
-        <radialGradient id="fl-ocean-swirl" cx="65%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.8" />
-          <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#064E3B" stopOpacity="0.45" />
-        </radialGradient>
-      </defs>
-      <rect width="600" height="600" fill="url(#fl-ocean-base)" />
-      <rect width="600" height="600" fill="url(#fl-ocean-swirl)" />
-      <path
-        d="M-40 120C160 220 320 40 640 190L640 430C330 270 150 480 -40 360Z"
-        fill="#0369A1"
-        opacity="0.42"
-      />
-      <path
-        d="M-20 410C180 310 390 520 630 370L630 620L-20 620Z"
-        fill="#10B981"
-        opacity="0.45"
-      />
-      <path
-        d="M360 -20C280 180 460 360 290 620L430 620C570 380 410 170 490 -20Z"
-        fill="#CFFAFE"
-        opacity="0.35"
-      />
-    </svg>
-  );
-}
-
-/**
- * Barra de progreso horizontal rellena con textura pictórica
- */
 function PainterlyProgressBar({
   percent,
   variant = 'ocean',
@@ -475,23 +350,18 @@ function PainterlyProgressBar({
   heightClass?: string;
   isDark?: boolean;
 }) {
-  const safePct = Math.max(4, Math.min(100, Math.round(percent)));
+  const fill = Math.max(0, Math.min(100, Math.round(percent)));
+
   return (
     <div
-      className={`w-full ${heightClass} rounded-full overflow-hidden ${
-        isDark ? 'bg-[#223422]' : 'bg-[#E3E6DC]'
-      }`}
+      className={`relative w-full ${heightClass} rounded-full overflow-hidden ${isDark ? 'bg-[#223422]' : 'bg-[#D9E3D4]'}`}
+      role="progressbar"
+      aria-label="Progreso"
+      aria-valuenow={fill}
     >
-      <div
-        className="h-full relative overflow-hidden rounded-full transition-all duration-500"
-        style={{ width: `${safePct}%` }}
-      >
-        {variant === 'ocean' ? (
-          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-        ) : (
-          <LimePaintTexture className="absolute inset-0 w-full h-full" />
-        )}
-      </div>
+      <span className="fl-progress" style={{ clipPath: `inset(0 ${100 - fill}% 0 0 round 999px)` }}>
+        <PaintTexture variant={variant} className="fl-paint-texture--progress" />
+      </span>
     </div>
   );
 }
@@ -508,13 +378,21 @@ function ParrotMascot({
 }) {
   const [imgFailed, setImgFailed] = useState(false);
 
+  if (!RUNTIME_ASSETS.mascotUrl) {
+    return (
+      <span aria-hidden="true" className={`grid place-items-center shrink-0 ${className}`}>
+        <span className={`finlearn-mascot ${pose === 'flying' ? 'mascot-flight' : 'mascot-standing'}`}
+          style={{ width: pose === 'flying' ? '100%' : '78%' }} />
+      </span>
+    );
+  }
   if (RUNTIME_ASSETS.mascotUrl && !imgFailed) {
     return (
       <img
         src={RUNTIME_ASSETS.mascotUrl}
         alt="Mascota FinLearn"
         onError={() => setImgFailed(true)}
-        className={`${className} object-contain drop-shadow-md select-none`}
+        className={`${className} mascot-outlined object-contain select-none`}
       />
     );
   }
@@ -522,7 +400,7 @@ function ParrotMascot({
   return (
     <svg
       viewBox="0 0 200 200"
-      className={`${className} drop-shadow-md select-none`}
+      className={`mascot-outlined ${className} select-none`}
       aria-label="Mascota FinLearn"
     >
       {/* Contorno blanco tipo sticker */}
@@ -589,6 +467,9 @@ function ParrotMascot({
 function HomeHeroArtwork({ isDark }: { isDark: boolean }) {
   const [imgFailed, setImgFailed] = useState(false);
 
+  if (!RUNTIME_ASSETS.homeHeroUrl) {
+    return <ParrotMascot pose="flying" className="w-28 sm:w-44 max-sm:order-first" />;
+  }
   if (RUNTIME_ASSETS.homeHeroUrl && !imgFailed) {
     return (
       <img
@@ -606,7 +487,7 @@ function HomeHeroArtwork({ isDark }: { isDark: boolean }) {
         isDark ? 'border-[#2E4B2E]' : 'border-[#D7DFCA]'
       }`}
     >
-      <OceanPaintTexture className="absolute inset-0 w-full h-full opacity-90" />
+      <PaintTexture variant="ocean" className="opacity-90" />
 
       {/* Tarjeta flotante de crecimiento COP detrás de la mascota */}
       <svg
@@ -681,6 +562,9 @@ function HomeHeroArtwork({ isDark }: { isDark: boolean }) {
 function FinLearnLogo({ isDark = true }: { isDark?: boolean }) {
   const [imgFailed, setImgFailed] = useState(false);
 
+  if (!isDark && !RUNTIME_ASSETS.brandUrl) {
+    return <img src={finlearnLogo} alt="FinLearn" className="w-32 sm:w-44" />;
+  }
   if (RUNTIME_ASSETS.brandUrl && !imgFailed) {
     return (
       <img
@@ -764,10 +648,13 @@ export function App() {
 
   const notify = useCallback((type: 'ok' | 'err', text: string) => {
     setGlobalToast({ type, text });
-    window.setTimeout(() => {
-      setGlobalToast((prev) => (prev?.text === text ? null : prev));
-    }, 4500);
   }, []);
+
+  useEffect(() => {
+    if (!globalToast) return;
+    const timer = window.setTimeout(() => setGlobalToast(null), globalToast.type === 'ok' ? 4500 : 8500);
+    return () => window.clearTimeout(timer);
+  }, [globalToast]);
 
   const refreshGamificationAndUser = useCallback(async (activeToken: string) => {
     try {
@@ -776,10 +663,10 @@ export function App() {
       try {
         const gam = await apiRequest<GamificationSummary>('/users/me/gamification', {}, activeToken);
         setGamification({
-          xp: gam.xp ?? me.xp ?? 0,
-          level: gam.level ?? me.level ?? 1,
+          xp: gam.total_xp ?? me.xp ?? 0,
+          level: gam.current_level ?? me.level ?? 1,
           next_level_xp: gam.next_level_xp,
-          streak_days: gam.streak_days ?? gam.current_streak ?? 0,
+          streak_days: gam.current_streak_days ?? 0,
         });
       } catch {
         setGamification({
@@ -813,10 +700,10 @@ export function App() {
           const gam = await apiRequest<GamificationSummary>('/users/me/gamification', {}, token);
           if (cancelled) return;
           setGamification({
-            xp: gam.xp ?? me.xp ?? 0,
-            level: gam.level ?? me.level ?? 1,
+            xp: gam.total_xp ?? me.xp ?? 0,
+            level: gam.current_level ?? me.level ?? 1,
             next_level_xp: gam.next_level_xp,
-            streak_days: gam.streak_days ?? gam.current_streak ?? 0,
+            streak_days: gam.current_streak_days ?? 0,
           });
         } catch {
           if (!cancelled) {
@@ -910,7 +797,7 @@ export function App() {
 
   return (
     <div
-      className={`min-h-screen font-sans flex flex-col transition-colors duration-300 ${
+      className={`fl-shell min-h-screen flex flex-col transition-colors duration-300 ${
         isDark ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
       }`}
     >
@@ -929,18 +816,19 @@ export function App() {
               setSelectedLessonId(null);
               setActiveNav('home');
             }}
-            className="cursor-pointer focus:outline-none"
+            className="cursor-pointer"
           >
             <FinLearnLogo isDark={isDark} />
           </button>
 
           {/* Enlaces Centrales con Subrayado Verde Lima Activo */}
-          <nav className="flex items-center gap-5 sm:gap-8 overflow-x-auto">
+          <nav aria-label="Principal" className="fl-primary-nav flex items-center gap-5 sm:gap-8 overflow-x-auto">
             {navLinks.map((item) => {
               const active = activeNav === item.key;
               return (
                 <button
                   key={item.key}
+                  aria-current={active ? 'page' : undefined}
                   type="button"
                   onClick={() => {
                     if (item.key !== 'learn') setSelectedLessonId(null);
@@ -968,12 +856,12 @@ export function App() {
 
             <button
               type="button"
-              onClick={() => setDrawerOpen(true)}
+              onClick={() => { setGlobalToast(null); setDrawerOpen(true); }}
               title="Tu perfil, insignias y configuración"
               className="w-10 h-10 rounded-full relative overflow-hidden flex items-center justify-center font-extrabold text-xs text-[#122612] shadow-xs ring-2 ring-white/80 hover:scale-105 transition cursor-pointer"
             >
-              <LimePaintTexture className="absolute inset-0 w-full h-full" />
-              <span className="relative z-10">{initials}</span>
+              <PaintTexture variant="lime" />
+              <span className="fl-paint-label relative z-10 grid min-h-6 min-w-6 place-items-center">{initials}</span>
             </button>
           </div>
         </div>
@@ -981,7 +869,7 @@ export function App() {
 
       {/* Notificación Flotante */}
       {globalToast && (
-        <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 pt-4">
+        <div className="fl-toast" role={globalToast.type === 'ok' ? 'status' : 'alert'}>
           <div
             className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border flex items-center justify-between ${
               globalToast.type === 'ok'
@@ -1004,7 +892,7 @@ export function App() {
       )}
 
       {/* Vistas Principales */}
-      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8">
+      <main key={activeNav} className="fl-enter flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8">
         {activeNav === 'home' && (
           <HomeDashboardView
             isDark={isDark}
@@ -1013,6 +901,7 @@ export function App() {
             onOpenLesson={openLessonFromHome}
             onNavigate={setActiveNav}
             onOpenDrawer={(tab) => {
+              setGlobalToast(null);
               setDrawerTab(tab);
               setDrawerOpen(true);
             }}
@@ -1157,7 +1046,7 @@ function AuthPortal({
 
   return (
     <div
-      className={`min-h-screen flex flex-col transition-colors duration-300 ${
+      className={`fl-shell fl-auth min-h-screen flex flex-col transition-colors duration-300 ${
         isDark ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
       }`}
     >
@@ -1189,11 +1078,11 @@ function AuthPortal({
       </header>
 
       {/* Contenedor Centrado de 2 Tarjetas */}
-      <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-10">
+      <div className="fl-enter flex-1 flex items-center justify-center px-4 sm:px-8 py-10">
         <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
           {/* Tarjeta Izquierda con Textura Amarillo-Verde y Mascota */}
-          <div className="relative rounded-[28px] overflow-hidden p-6 sm:p-7 flex flex-col justify-between min-h-[520px] shadow-xs">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+          <div className="fl-intro relative rounded-[28px] overflow-hidden p-6 sm:p-7 flex flex-col justify-between min-h-[520px] shadow-xs">
+            <PaintTexture variant="lime" />
 
             {/* Caja Superior */}
             <div
@@ -1279,7 +1168,7 @@ function AuthPortal({
               {mode === 'reset' && 'Solicita o confirma tu token de restablecimiento.'}
             </p>
 
-            <form onSubmit={handleSubmit} className="space-y-4">
+            <form aria-busy={loading} onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
                 <div>
                   <label className="block text-xs font-bold mb-1.5">Nombre visible</label>
@@ -1384,14 +1273,14 @@ function AuthPortal({
               )}
 
               {errorMsg && (
-                <div className="p-3 rounded-2xl bg-rose-950/80 border border-rose-700 text-rose-200 text-xs font-semibold">
+                <div role="alert" className="p-3 rounded-2xl bg-rose-950/80 border border-rose-700 text-rose-200 text-xs font-semibold">
                   {errorMsg}
                 </div>
               )}
 
               {infoMsg && (
                 <div
-                  className={`p-3 rounded-2xl border text-xs font-semibold ${
+                  role="status" className={`p-3 rounded-2xl border text-xs font-semibold ${
                     isDark
                       ? 'bg-[#162B16] border-[#386638] text-[#B8F58E]'
                       : 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
@@ -1403,7 +1292,7 @@ function AuthPortal({
 
               <button
                 type="submit"
-                disabled={loading}
+                aria-busy={loading} disabled={loading}
                 className="w-full py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
               >
                 {loading
@@ -1441,7 +1330,7 @@ function AuthPortal({
                 </button>
               )}
               <p className="text-[11px] text-[#7A857A]">
-                Conectado a FinLearn API (/api/v1) · Educación financiera en pesos colombianos.
+                Simulación educativa en pesos colombianos. No se mueve dinero real.
               </p>
             </div>
           </div>
@@ -1471,12 +1360,13 @@ function HomeDashboardView({
   onOpenDrawer: (tab: DrawerTabKey) => void;
 }) {
   const [paths, setPaths] = useState<LearningPath[]>([]);
+  const [pathState, setPathState] = useState<'loading' | 'ready' | 'error'>('loading');
   const [budgetsCount, setBudgetsCount] = useState<number>(0);
 
   useEffect(() => {
-    apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
-      .then((res) => setPaths(Array.isArray(res) ? res : res.items || []))
-      .catch(() => {});
+    loadPaths()
+      .then((res) => { setPaths(res); setPathState('ready'); })
+      .catch(() => setPathState('error'));
 
     apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
       .then((res) => {
@@ -1500,9 +1390,9 @@ function HomeDashboardView({
   }, [paths]);
 
   const completedCount = allLessons.filter((l) => l.completed).length;
-  const totalCount = allLessons.length || 1;
-  const progressPct = Math.round((completedCount / totalCount) * 100);
-  const nextLesson = allLessons.find((l) => !l.completed) || allLessons[0];
+  const totalCount = allLessons.length;
+  const progressPct = totalCount ? Math.round((completedCount / totalCount) * 100) : 0;
+  const nextLesson = allLessons.find((l) => !l.completed && !l.is_locked);
   const displayName = user.nickname || user.email.split('@')[0];
 
   const cardSurface = isDark
@@ -1546,25 +1436,25 @@ function HomeDashboardView({
                 TU SIGUIENTE PASO
               </p>
               <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
-                {nextLesson ? nextLesson.title : 'Un presupuesto que sí va contigo.'}
+                {pathState === 'loading' ? 'Cargando tus rutas…' : pathState === 'error' ? 'No se pudo cargar tu avance' : nextLesson?.title ?? (totalCount && completedCount === totalCount ? '¡Ruta completada!' : 'Explora tus rutas')}
               </h2>
               <p className={`text-xs mt-2 mb-4 ${subText}`}>
-                {paths[0]?.title || 'Módulo 1'} · Lección {Math.min(completedCount + 1, totalCount)} de{' '}
-                {totalCount} · {nextLesson?.duration_minutes || 2} minutos
+                {completedCount} de {totalCount} lecciones completadas
+                {nextLesson && ` · ${nextLesson.duration_minutes} minutos`}
               </p>
 
               <PainterlyProgressBar
-                percent={Math.max(25, progressPct)}
+                percent={progressPct}
                 variant="ocean"
                 isDark={isDark}
               />
 
               <button
                 type="button"
-                onClick={() => onOpenLesson(nextLesson?.id)}
+                disabled={pathState === 'loading'} aria-busy={pathState === 'loading'} onClick={() => onOpenLesson(nextLesson?.id)}
                 className="mt-6 px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
               >
-                Continuar lección →
+                {nextLesson ? 'Continuar lección →' : 'Ver rutas →'}
               </button>
             </div>
 
@@ -1619,7 +1509,7 @@ function HomeDashboardView({
                 <button
                   key={lesson.id}
                   type="button"
-                  onClick={() => onOpenLesson(lesson.id)}
+                  disabled={lesson.is_locked} onClick={() => onOpenLesson(lesson.id)}
                   className={`w-full text-left p-4 rounded-2xl border hover:border-[#98E665] flex items-center justify-between transition cursor-pointer ${
                     isDark
                       ? 'bg-[#101C10] border-[#223522]'
@@ -1630,7 +1520,7 @@ function HomeDashboardView({
                     <p className="text-sm font-extrabold">{lesson.title} →</p>
                     <p className={`text-xs mt-0.5 ${subText}`}>
                       {lesson.duration_minutes || 2} minutos ·{' '}
-                      {lesson.completed ? 'Ya aprendida' : 'Disponible ahora'}
+                      {lesson.is_locked ? 'Bloqueada' : lesson.completed ? 'Ya aprendida' : 'Disponible ahora'}
                     </p>
                   </div>
                   <span
@@ -1638,7 +1528,7 @@ function HomeDashboardView({
                       isDark ? 'text-[#98E665]' : 'text-[#2F6B1E]'
                     }`}
                   >
-                    +{lesson.xp_reward ?? 50} XP
+                    {lesson.completed ? '✓' : `+${lesson.xp_reward ?? 50} XP`}
                   </span>
                 </button>
               ))}
@@ -1665,7 +1555,7 @@ function HomeDashboardView({
 
         {/* Columna Derecha (4 cols): Tarjeta Pictórica "Tu recorrido" */}
         <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-5 shadow-xs">
-          <LimePaintTexture className="absolute inset-0 w-full h-full" />
+          <PaintTexture variant="lime" />
 
           <div
             className={`relative z-10 rounded-3xl p-6 space-y-5 ${
@@ -1756,6 +1646,7 @@ function LearnExperienceView({
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
   const [currentQIndex, setCurrentQIndex] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
+  const [checkedAnswer, setCheckedAnswer] = useState<{ is_correct: boolean; explanation: string } | null>(null);
   const [quizResult, setQuizResult] = useState<QuizAttemptResult | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
@@ -1767,10 +1658,10 @@ function LearnExperienceView({
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
+    loadPaths()
       .then((res) => {
         if (!cancelled) {
-          setPaths(Array.isArray(res) ? res : res.items || []);
+          setPaths(res);
         }
       })
       .catch((err) => {
@@ -1790,6 +1681,7 @@ function LearnExperienceView({
     setSubmitting(true);
     setQuiz(null);
     setQuizResult(null);
+    setCheckedAnswer(null);
     setAnswers({});
     setCurrentQIndex(0);
     try {
@@ -1797,14 +1689,9 @@ function LearnExperienceView({
       setLesson(detail);
       if (pathTitle) setSelectedPathTitle(pathTitle);
       if (idx) setLessonIndex(idx);
-      const qId = detail.quiz_id || detail.quiz?.id;
+      const qId = detail.has_quiz ? detail.id : null;
       if (qId) {
-        try {
-          const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
-          setQuiz(qDetail);
-        } catch {
-          setQuiz(null);
-        }
+        setQuiz(await apiRequest<QuizDetail>(`/lessons/${qId}/quiz`));
       }
       setStep('lesson');
     } catch (err) {
@@ -1821,18 +1708,17 @@ function LearnExperienceView({
       .then(async (detail) => {
         if (cancelled) return;
         setLesson(detail);
+        setSelectedPathTitle(detail.path_title);
+        setLessonIndex(detail.position_in_module);
         setQuiz(null);
         setQuizResult(null);
+        setCheckedAnswer(null);
         setAnswers({});
         setCurrentQIndex(0);
-        const qId = detail.quiz_id || detail.quiz?.id;
+        const qId = detail.has_quiz ? detail.id : null;
         if (qId) {
-          try {
-            const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
-            if (!cancelled) setQuiz(qDetail);
-          } catch {
-            if (!cancelled) setQuiz(null);
-          }
+          const qDetail = await apiRequest<QuizDetail>(`/lessons/${qId}/quiz`);
+          if (!cancelled) setQuiz(qDetail);
         }
         if (!cancelled) setStep('lesson');
       })
@@ -1853,17 +1739,17 @@ function LearnExperienceView({
     if (!lesson) return;
     setSubmitting(true);
     try {
-      const res = await apiRequest<{ xp_earned?: number; already_completed?: boolean }>(
+      const res = await apiRequest<{ xp_awarded: number }>(
         `/lessons/${lesson.id}/complete`,
         { method: 'POST' }
       );
       setLesson({ ...lesson, completed: true });
       onXpUpdated();
-      apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
-        .then((pathsRes) => setPaths(Array.isArray(pathsRes) ? pathsRes : pathsRes.items || []))
+      loadPaths()
+        .then((pathsRes) => setPaths(pathsRes))
         .catch(() => {});
-      if (!res.already_completed) {
-        notify('ok', `¡Lección completada! +${res.xp_earned ?? 50} XP acreditados.`);
+      if (res.xp_awarded > 0) {
+        notify('ok', `¡Lección completada! +${res.xp_awarded} XP acreditados.`);
       }
       if (quiz && quiz.questions && quiz.questions.length > 0) {
         setStep('quiz');
@@ -1878,16 +1764,33 @@ function LearnExperienceView({
   };
 
   const handleCheckQuiz = async () => {
-    if (!quiz) return;
+    if (!quiz || submitting || quizResult) return;
     if (currentQIndex < quiz.questions.length - 1) {
+      if (!checkedAnswer) {
+        const question = quiz.questions[currentQIndex];
+        setSubmitting(true);
+        try {
+          const check = await apiRequest<{ is_correct: boolean; explanation: string }>(
+            `/quizzes/${quiz.id}/questions/${question.id}/check`,
+            { method: 'POST', body: JSON.stringify({ selected_option_id: Number(answers[question.id]) }) }
+          );
+          setCheckedAnswer(check);
+        } catch {
+          notify('err', 'No pudimos comprobar la respuesta. Inténtalo de nuevo.');
+        } finally {
+          setSubmitting(false);
+        }
+        return;
+      }
+      setCheckedAnswer(null);
       setCurrentQIndex((prev) => prev + 1);
       return;
     }
     setSubmitting(true);
     try {
       const formatted = Object.keys(answers).map((question_id) => ({
-        question_id,
-        option_id: answers[question_id],
+        question_id: Number(question_id),
+        selected_option_id: Number(answers[question_id]),
       }));
       const result = await apiRequest<QuizAttemptResult>(`/quizzes/${quiz.id}/attempts`, {
         method: 'POST',
@@ -1898,8 +1801,8 @@ function LearnExperienceView({
       notify(
         result.passed ? 'ok' : 'err',
         result.passed
-          ? `¡Excelente! Aprobaste con ${result.score}% (+${result.xp_earned ?? 0} XP).`
-          : `Obtuviste ${result.score}%. Revisa la explicación para mejorar.`
+          ? `¡Excelente! Aprobaste con ${result.score_percentage}% (+${result.xp_awarded} XP).`
+          : `Obtuviste ${result.score_percentage}%. Revisa la explicación para mejorar.`
       );
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Error calificando el quiz.');
@@ -1912,13 +1815,13 @@ function LearnExperienceView({
   if (step === 'quiz' && quiz && lesson) {
     const question = quiz.questions[currentQIndex] || quiz.questions[0];
     const progressPercent = Math.round(((currentQIndex + 1) / quiz.questions.length) * 100);
-    const fb = quizResult?.feedback?.find((item) => item.question_id === question.id);
+    const fb = checkedAnswer ?? quizResult?.feedback?.find((item) => item.question_id === question.id);
 
     return (
       <div className="space-y-6">
         <button
           type="button"
-          onClick={() => setStep('lesson')}
+          disabled={submitting} onClick={() => setStep('lesson')}
           className={`text-xs font-bold underline underline-offset-4 cursor-pointer ${
             isDark ? 'text-[#98E665]' : 'text-[#122612]'
           }`}
@@ -1950,7 +1853,7 @@ function LearnExperienceView({
               isDark={isDark}
             />
 
-            <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
+            <h2 key={question.id} aria-live="polite" className="fl-enter text-xl sm:text-2xl font-extrabold leading-snug">
               {question.prompt || question.question_text}
             </h2>
 
@@ -1973,7 +1876,7 @@ function LearnExperienceView({
                     <input
                       type="radio"
                       name={question.id}
-                      checked={selected}
+                      checked={selected} disabled={submitting || Boolean(fb) || Boolean(quizResult)}
                       onChange={() => setAnswers((prev) => ({ ...prev, [question.id]: opt.id }))}
                       className="w-4 h-4 accent-[#65A30D]"
                     />
@@ -1984,7 +1887,7 @@ function LearnExperienceView({
             </div>
 
             {fb && (
-              <div
+              <div role="status"
                 className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold border ${
                   fb.is_correct
                     ? isDark
@@ -2001,19 +1904,20 @@ function LearnExperienceView({
             <div className="flex flex-wrap items-center gap-3 pt-2">
               <button
                 type="button"
-                disabled={!answers[question.id] || submitting}
-                onClick={handleCheckQuiz}
-                className={`px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                disabled={!answers[question.id] || submitting || Boolean(quizResult)}
+                aria-busy={submitting} onClick={handleCheckQuiz}
+                className={`fl-quiz-submit px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                   answers[question.id]
                     ? 'bg-[#98E665] hover:bg-[#89dc52] text-[#122612]'
                     : isDark
-                    ? 'bg-[#1E311E] text-[#6B7F6B] cursor-not-allowed'
-                    : 'bg-[#DCE2D5] text-[#6B766B] cursor-not-allowed'
+                    ? 'bg-[#293E2B] text-[#BCCBBC] cursor-not-allowed'
+                    : 'bg-[#E1E8DB] text-[#465843] cursor-not-allowed'
                 }`}
               >
                 {submitting
                   ? 'Calificando...'
-                  : currentQIndex < quiz.questions.length - 1
+                  : quizResult ? 'Intento registrado'
+                  : checkedAnswer
                   ? 'Siguiente pregunta →'
                   : 'Comprobar respuesta'}
               </button>
@@ -2036,7 +1940,7 @@ function LearnExperienceView({
 
           {/* Tarjeta Derecha Azul Oceánica */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="ocean" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -2082,7 +1986,7 @@ function LearnExperienceView({
           </p>
           <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{lesson.title}</h1>
           <p className={`text-sm mt-1.5 ${subText}`}>
-            {lesson.summary || `Lectura de ${lesson.duration_minutes || 2} minutos`}
+            {lesson.summary || `Lectura de ${lesson.estimated_minutes || 2} minutos`}
           </p>
         </div>
 
@@ -2094,13 +1998,13 @@ function LearnExperienceView({
                 isDark ? 'text-[#D6E5D6]' : 'text-[#273427]'
               }`}
             >
-              {lesson.content}
+              <Markdown>{lesson.content_markdown}</Markdown>
             </div>
 
-            {/* Tarjetas Visuales 50% / 30% / 20% */}
+            {/50\s*[/–-]\s*30\s*[/–-]\s*20/.test(lesson.title + lesson.content_markdown) && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="lime" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2115,7 +2019,7 @@ function LearnExperienceView({
               </div>
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="ocean" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2130,7 +2034,7 @@ function LearnExperienceView({
               </div>
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="lime" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2145,11 +2049,12 @@ function LearnExperienceView({
               </div>
             </div>
 
+            )}
             <PainterlyProgressBar percent={100} variant="ocean" heightClass="h-2" isDark={isDark} />
 
             <button
               type="button"
-              disabled={submitting}
+              disabled={submitting} aria-busy={submitting}
               onClick={handleCompleteAndContinue}
               className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
             >
@@ -2163,7 +2068,7 @@ function LearnExperienceView({
 
           {/* Tarjeta Derecha Verde Lima: Un consejo a bordo */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="lime" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -2231,19 +2136,15 @@ function LearnExperienceView({
                   </h2>
 
                   <span className="relative overflow-hidden px-4 py-1.5 rounded-full text-xs font-extrabold text-[#122612]">
-                    {pct >= 100 ? (
-                      <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                    ) : (
-                      <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-                    )}
-                    <span className="relative z-10 bg-white/85 px-2 py-0.5 rounded-full">
-                      {pct >= 100 ? '✓ Completada' : '→ En progreso'}
+                    <PaintTexture variant={pct >= 100 ? 'lime' : 'ocean'} />
+                    <span className="fl-paint-label relative z-10 px-2 py-0.5">
+                      {pct >= 100 ? '✓ Completada' : done ? '→ En progreso' : 'Por empezar'}
                     </span>
                   </span>
                 </div>
 
                 <PainterlyProgressBar
-                  percent={Math.max(12, pct)}
+                  percent={pct}
                   variant="ocean"
                   heightClass="h-2.5"
                   isDark={isDark}
@@ -2261,12 +2162,8 @@ function LearnExperienceView({
                     >
                       <div>
                         <span className="relative inline-block overflow-hidden rounded-full px-3 py-1 text-[11px] font-extrabold text-[#122612] mb-3">
-                          {item.completed ? (
-                            <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                          ) : (
-                            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-                          )}
-                          <span className="relative z-10 bg-white/90 px-2 py-0.5 rounded-full">
+                          <PaintTexture variant={item.completed ? 'lime' : 'ocean'} />
+                          <span className="fl-paint-label relative z-10 px-2 py-0.5">
                             {item.completed ? '✓ Completada' : '○ Pendiente'}
                           </span>
                         </span>
@@ -2280,12 +2177,12 @@ function LearnExperienceView({
 
                       <button
                         type="button"
-                        onClick={() => openLesson(item.id, path.title, idx + 1)}
+                        disabled={submitting || item.is_locked} onClick={() => openLesson(item.id, path.title, idx + 1)}
                         className={`mt-5 text-left text-xs font-extrabold underline underline-offset-4 cursor-pointer ${
                           isDark ? 'text-[#98E665]' : 'text-[#122612]'
                         }`}
                       >
-                        Abrir microlección →
+                        {item.is_locked ? 'Completa la lección anterior' : 'Abrir microlección →'}
                       </button>
                     </div>
                   ))}
@@ -2311,10 +2208,8 @@ function BudgetExperienceView({
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
   const now = new Date();
-  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [viewStep, setViewStep] = useState<'form' | 'result'>('form');
   const [rules, setRules] = useState<DistributionRule[]>([]);
-  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
 
   const [incomeCop, setIncomeCop] = useState<number>(2000000);
@@ -2323,14 +2218,13 @@ function BudgetExperienceView({
   const [utilitiesCop, setUtilitiesCop] = useState<number>(100000);
   const [wantsCop, setWantsCop] = useState<number>(0);
   const [savingsGoalCop, setSavingsGoalCop] = useState<number>(400000);
-  const [ruleId, setRuleId] = useState<string>('');
+  const [ruleId, setRuleId] = useState(0);
+  const [consent, setConsent] = useState(false);
 
   const [savedBudget, setSavedBudget] = useState<BudgetRecord | null>(null);
   const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
-  // BR-37: the AI request is only sent after explicit consent.
-  const [aiConsent, setAiConsent] = useState<boolean>(false);
 
   const cardSurface = isDark
     ? 'bg-[#132113] border-[#243824]'
@@ -2345,19 +2239,16 @@ function BudgetExperienceView({
     Promise.all([
       apiRequest<DistributionRule[] | { items: DistributionRule[] }>('/distribution-rules'),
       apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets'),
-      apiRequest<ExpenseCategory[] | { items: ExpenseCategory[] }>('/expense-categories'),
     ])
-      .then(([rulesRes, budgetsRes, categoriesRes]) => {
+      .then(([rulesRes, budgetsRes]) => {
         if (cancelled) return;
         const rList = Array.isArray(rulesRes) ? rulesRes : rulesRes.items || [];
         const bList = Array.isArray(budgetsRes) ? budgetsRes : budgetsRes.items || [];
-        const cList = Array.isArray(categoriesRes) ? categoriesRes : categoriesRes.items || [];
         setRules(rList);
         if (rList.length > 0) {
-          setRuleId((prev) => prev || String(rList[0].id));
+          setRuleId((prev) => prev || rList[0].id);
         }
         setBudgets(bList);
-        setCategories(cList);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -2371,15 +2262,15 @@ function BudgetExperienceView({
 
   const activeRule = useMemo<DistributionRule>(() => {
     return (
-      rules.find((r) => String(r.id) === ruleId) || {
-        id: ruleId || 'default',
+      savedBudget?.rule_applied ?? rules.find((r) => r.id === ruleId) ?? {
+        id: ruleId,
         name: '50 / 30 / 20',
         needs_pct: 50,
         wants_pct: 30,
         savings_pct: 20,
       }
     );
-  }, [rules, ruleId]);
+  }, [rules, ruleId, savedBudget]);
 
   const fixedNeedsTotal =
     (Number(rentCop) || 0) + (Number(transportCop) || 0) + (Number(utilitiesCop) || 0);
@@ -2387,102 +2278,67 @@ function BudgetExperienceView({
   const wantsTarget = Math.round((incomeCop * activeRule.wants_pct) / 100);
   const savingsTarget = Math.round((incomeCop * activeRule.savings_pct) / 100);
 
-  // Picks the seeded expense category that best matches a form field (BR-18).
-  const findCategoryId = (bucket: BudgetBucket, keywords: string[]): number | null => {
-    const inBucket = categories.filter((c) => c.bucket === bucket);
-    const match = inBucket.find((c) =>
-      keywords.some((k) => c.name.toLowerCase().includes(k.toLowerCase()))
-    );
-    return (match || inBucket[0])?.id ?? null;
-  };
-
-  // Body for POST /budgets, matching the server contract (handlers.js createBudget).
-  const buildBudgetPayload = () => {
-    const ruleNumericId = Number(activeRule.id);
-    if (!Number.isInteger(ruleNumericId) || ruleNumericId <= 0) {
-      throw new Error('No hay reglas de distribución publicadas. Pide a un administrador que publique una.');
-    }
-
-    const fields: Array<{ name: string; bucket: BudgetBucket; keywords: string[]; amount: number }> = [
-      { name: 'Arriendo', bucket: 'NEEDS', keywords: ['arriendo', 'vivienda'], amount: rentCop },
-      { name: 'Transporte', bucket: 'NEEDS', keywords: ['transporte'], amount: transportCop },
-      { name: 'Servicios', bucket: 'NEEDS', keywords: ['servicios'], amount: utilitiesCop },
-      { name: 'Deseos y entretenimiento', bucket: 'WANTS', keywords: ['entretenimiento'], amount: wantsCop },
+  const createBudgetFromForm = async () => {
+    const categories = await apiRequest<ExpenseCategory[]>('/expense-categories');
+    const expenses = [
+      { name: 'Arriendo', amount_cop: rentCop, bucket: 'NEEDS' },
+      { name: 'Transporte', amount_cop: transportCop, bucket: 'NEEDS' },
+      { name: 'Servicios', amount_cop: utilitiesCop, bucket: 'NEEDS' },
+      { name: 'Entretenimiento', amount_cop: wantsCop, bucket: 'WANTS' },
     ];
-
-    const fixedExpenses = fields
-      .map((f) => ({ ...f, amount: Math.round(Number(f.amount) || 0) }))
-      .filter((f) => f.amount > 0)
-      .map((f) => {
-        const categoryId = findCategoryId(f.bucket, f.keywords);
-        if (categoryId === null) {
-          throw new Error('No hay categorías de gasto configuradas. Ejecuta el seed del servidor (pnpm db:seed).');
-        }
-        return { category_id: categoryId, name: f.name, amount_cop: f.amount };
-      });
-
-    const savingsGoal = Math.round(Number(savingsGoalCop) || 0);
-    return {
-      month: currentMonthKey,
-      monthly_income_cop: Math.round(Number(incomeCop) || 0),
-      distribution_rule_id: ruleNumericId,
-      savings_goal_cop: savingsGoal > 0 ? savingsGoal : null,
-      fixed_expenses: fixedExpenses,
-    };
-  };
-
-  const refreshBudgets = () => {
+    const fixed_expenses = expenses.filter(e => e.amount_cop > 0).map(e => {
+      const category = categories.find(c => c.bucket === e.bucket && c.name.toLowerCase().includes(e.name.toLowerCase()));
+      if (!category) throw new Error(`Falta configurar la categoría de ${e.name}.`);
+      return { category_id: category.id, name: e.name, amount_cop: e.amount_cop };
+    });
+    const created = await apiRequest<BudgetRecord>('/budgets', {
+      method: 'POST',
+      body: JSON.stringify({
+        month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+        monthly_income_cop: incomeCop,
+        distribution_rule_id: activeRule.id,
+        savings_goal_cop: savingsGoalCop || null,
+        fixed_expenses,
+      }),
+    });
+    setSavedBudget(created);
     apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
       .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
       .catch(() => {});
-  };
-
-  const createBudgetFromForm = async () => {
-    const created = await apiRequest<BudgetRecord>('/budgets', {
-      method: 'POST',
-      body: JSON.stringify(buildBudgetPayload()),
-    });
-    setSavedBudget(created);
-    refreshBudgets();
     return created;
   };
 
   const handleSavePlan = async () => {
-    if (savedBudget) {
-      notify('ok', 'Este plan ya está guardado.');
-      return;
-    }
+    if (saving || aiLoading || savedBudget) return;
     setSaving(true);
     try {
       await createBudgetFromForm();
-      notify('ok', '¡Plan de presupuesto guardado!');
+      notify('ok', '¡Guardamos tu presupuesto!');
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo guardar el plan de presupuesto.');
+      if (err instanceof ApiError && err.status === 409) {
+        notify('err', 'Ya guardaste un plan este mes. Puedes abrirlo desde Planes guardados.');
+      } else {
+        notify(
+          'err',
+          err instanceof Error ? err.message : 'No se pudo guardar el plan de presupuesto.'
+        );
+      }
     } finally {
       setSaving(false);
     }
   };
 
   const handleAnalyzeWithAi = async () => {
-    if (!aiConsent) {
-      notify('err', 'Marca la casilla de autorización para enviar los totales de tu plan a la IA.');
-      return;
-    }
+    if (!consent || saving || aiLoading) return;
     setAiLoading(true);
     try {
-      // HU 5.2: the plan must be saved first; save it now if it isn't yet.
-      const targetBudget = savedBudget ?? (await createBudgetFromForm());
+      const budget = savedBudget ?? await createBudgetFromForm();
       const aiRes = await apiRequest<AiExplanation>(
-        `/budgets/${targetBudget.budget_id}/ai-explanation`,
+        `/budgets/${budget.budget_id}/ai-explanation`,
         { method: 'POST', body: JSON.stringify({ consent_granted: true }) }
       );
       setAiExplanation(aiRes);
-      notify(
-        'ok',
-        aiRes.source === 'EXTERNAL_AI'
-          ? 'Explicación generada por IA.'
-          : 'La IA no está disponible; te mostramos una explicación básica.'
-      );
+      notify('ok', aiRes.source === 'LOCAL_FALLBACK' ? 'La IA no respondió. Preparamos un resumen local.' : 'Tu explicación está lista.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'No se pudo generar el análisis con IA.');
     } finally {
@@ -2490,241 +2346,129 @@ function BudgetExperienceView({
     }
   };
 
-  // A new calculation is a new plan: forget the previously saved one and its explanation.
-  const handleCalculate = () => {
-    setSavedBudget(null);
-    setAiExplanation(null);
-    setViewStep('result');
-  };
-
   // --- PANTALLA RESULTADO ---
   if (viewStep === 'result') {
-    const needsFillPct =
-      needsTarget > 0 ? Math.min(100, Math.round((fixedNeedsTotal / needsTarget) * 100)) : 0;
-    const wantsFillPct =
-      wantsTarget > 0 ? Math.min(100, Math.round((wantsCop / wantsTarget) * 100)) : 0;
-    const savingsFillPct =
-      savingsTarget > 0 ? Math.min(100, Math.round((savingsGoalCop / savingsTarget) * 100)) : 0;
-    const coversFixed = fixedNeedsTotal <= needsTarget;
+    const allocations = [
+      {
+        bucket: 'needs',
+        label: 'Necesidades',
+        percentage: activeRule.needs_pct,
+        amount: needsTarget,
+        description: `Gastos fijos ${formatCOP(fixedNeedsTotal)} · Disponible ${formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}`,
+      },
+      {
+        bucket: 'wants',
+        label: 'Deseos',
+        percentage: activeRule.wants_pct,
+        amount: wantsTarget,
+        description: `Gastos fijos ${formatCOP(wantsCop)} · Disponible ${formatCOP(Math.max(0, wantsTarget - wantsCop))}`,
+      },
+      {
+        bucket: 'savings',
+        label: 'Ahorro',
+        percentage: activeRule.savings_pct,
+        amount: savingsTarget,
+        description: `Meta ${formatCOP(savingsGoalCop)} · ${savingsGoalCop >= savingsTarget ? 'Meta alcanzada' : 'Por debajo de la meta sugerida'}`,
+      },
+    ] satisfies Array<BudgetAllocation & { amount: number; description: string }>;
+    const coversFixed = fixedNeedsTotal <= needsTarget && wantsCop <= wantsTarget && savingsGoalCop <= savingsTarget;
 
     return (
-      <div className="space-y-7">
+      <div className="budget-preview" data-theme={isDark ? 'dark' : 'light'}>
         <div>
-          <p
-            className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
-              isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
-            }`}
-          >
-            MI PRESUPUESTO
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Así se distribuye tu mes.
-          </h1>
-          <p className={`text-sm mt-2 ${subText}`}>
+          <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em]">Mi presupuesto</p>
+          <h1 className="budget-preview__title">Así se distribuye tu mes.</h1>
+          <p className="budget-preview__subtitle">
             Ingreso mensual: {formatCOP(incomeCop)} · Regla {activeRule.needs_pct} /{' '}
             {activeRule.wants_pct} / {activeRule.savings_pct}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Tarjeta Izquierda: Dona 100% + Desglose */}
-          <div className={`lg:col-span-5 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
-            <div className="relative w-52 h-52 mx-auto flex items-center justify-center">
-              <div
-                className="w-full h-full rounded-full"
-                style={{
-                  background: `conic-gradient(#15803D 0% ${activeRule.needs_pct}%, #0284C7 ${activeRule.needs_pct}% ${
-                    activeRule.needs_pct + activeRule.wants_pct
-                  }%, #A3E635 ${activeRule.needs_pct + activeRule.wants_pct}% 100%)`,
-                }}
-              />
-              <div
-                className={`w-32 h-32 rounded-full flex flex-col items-center justify-center shadow-inner ${
-                  isDark ? 'bg-[#132113]' : 'bg-white'
-                }`}
-              >
-                <span className="text-3xl font-extrabold">100%</span>
-                <span className={`text-[11px] ${subText}`}>de tu ingreso</span>
-              </div>
-              <span className="absolute top-3 left-6 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
-                {activeRule.wants_pct}%
-              </span>
-              <span className="absolute top-5 right-3 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
-                {activeRule.savings_pct}%
-              </span>
-              <span className="absolute bottom-2 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
-                {activeRule.needs_pct}%
-              </span>
+        <div className="budget-preview__layout">
+          <section className="budget-preview__card" aria-label="Distribución del presupuesto">
+            <BudgetDistributionChart allocations={allocations} />
+            <div className="budget-preview__mascot">
+              <ParrotMascot className="h-24 w-24 shrink-0" pose="flying" />
+              <p>Tu plan ya tiene un rumbo.</p>
             </div>
+          </section>
 
-            <div>
-              <h2 className="text-xl font-extrabold leading-tight">
-                Tu dinero,
-                <br />
-                con un propósito.
-              </h2>
+          <section className="budget-preview__card" aria-labelledby="budget-category-title">
+            <h2 id="budget-category-title" className="budget-preview__card-title">
+              Un vistazo a cada categoría
+            </h2>
+            <ul>
+              {allocations.map(({ bucket, label, percentage, amount, description }) => (
+                <li key={bucket} className="budget-preview__category">
+                  <div className="budget-preview__category-header">
+                    <h3>{label} · {percentage}%</h3>
+                    <strong>{formatCOP(amount)}</strong>
+                  </div>
+                  <div className="budget-preview__allocation" aria-hidden="true">
+                    <span
+                      className="fl-progress budget-allocation-paint"
+                      data-bucket={bucket}
+                      style={{ clipPath: `inset(0 ${100 - percentage}% 0 0 round 999px)` }}
+                    />
+                  </div>
+                  <p className="budget-preview__category-description">{description}</p>
+                </li>
+              ))}
+            </ul>
 
-              <div className="mt-4 space-y-2 text-xs font-bold">
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#EEF9E6] text-[#184418]">
-                    {activeRule.needs_pct}%
-                  </span>
-                  <span>Necesidades</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#075985]">
-                    {activeRule.wants_pct}%
-                  </span>
-                  <span>Deseos</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#FEF9C3] text-[#854D0E]">
-                    {activeRule.savings_pct}%
-                  </span>
-                  <span>Ahorro</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <ParrotMascot className="w-20 h-20 shrink-0" pose="flying" />
-              <p className={`text-xs font-medium ${subText}`}>Tu plan ya tiene un rumbo.</p>
-            </div>
-          </div>
-
-          {/* Tarjeta Derecha: Un vistazo a cada categoría */}
-          <div className={`lg:col-span-7 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
-            <h2 className="text-xl font-extrabold">Un vistazo a cada categoría</h2>
-
-            {/* Categoría 1: Necesidades */}
-            <div
-              className={`space-y-2 pb-4 border-b ${
-                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">
-                  Necesidades · {activeRule.needs_pct}%
-                </span>
-                <span className="text-lg font-extrabold">{formatCOP(needsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={needsFillPct}
-                variant="lime"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Gastos fijos {formatCOP(fixedNeedsTotal)} · Disponible{' '}
-                {formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}
-              </p>
-            </div>
-
-            {/* Categoría 2: Deseos */}
-            <div
-              className={`space-y-2 pb-4 border-b ${
-                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">Deseos · {activeRule.wants_pct}%</span>
-                <span className="text-lg font-extrabold">{formatCOP(wantsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={wantsFillPct}
-                variant="ocean"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Gastos registrados {formatCOP(wantsCop)} · Disponible{' '}
-                {formatCOP(Math.max(0, wantsTarget - wantsCop))}
-              </p>
-            </div>
-
-            {/* Categoría 3: Ahorro */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">Ahorro · {activeRule.savings_pct}%</span>
-                <span className="text-lg font-extrabold">{formatCOP(savingsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={savingsFillPct}
-                variant="lime"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Meta {formatCOP(savingsGoalCop)} ·{' '}
-                {savingsGoalCop >= savingsTarget
-                  ? 'Meta alcanzada'
-                  : 'Por debajo de la meta sugerida'}
-              </p>
-            </div>
-
-            {/* Banner Pictórico de Validación */}
-            <div className="relative rounded-2xl overflow-hidden p-3">
-              <LimePaintTexture className="absolute inset-0 w-full h-full" />
-              <div
-                className={`relative z-10 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold ${
-                  isDark ? 'bg-[#122012]/95 text-[#F3F6F1]' : 'bg-white text-[#122612]'
-                }`}
-              >
+            <div className="budget-preview__banner budget-allocation-paint" data-bucket="savings">
+              <p>
                 {coversFixed
                   ? '✓ Tu plan cubre los gastos fijos registrados.'
+                  : fixedNeedsTotal <= needsTarget
+                  ? 'Revisa los deseos y la meta de ahorro. Superan el monto asignado en al menos una categoría.'
                   : `⚠ Tus gastos fijos superan el tope de Necesidades por ${formatCOP(
                       fixedNeedsTotal - needsTarget
                     )}.`}
-              </div>
+              </p>
             </div>
 
-            {/* Consentimiento explícito para la IA (BR-37, RNF-05) */}
-            <label
-              className={`flex items-start gap-3 rounded-2xl p-4 text-xs leading-relaxed cursor-pointer ${
-                isDark ? 'bg-[#101C10] text-[#C9D6C9]' : 'bg-[#F4F6EF] text-[#273427]'
-              }`}
-            >
-              <input
-                type="checkbox"
-                checked={aiConsent}
-                onChange={(e) => setAiConsent(e.target.checked)}
-                className="mt-0.5 h-4 w-4 shrink-0 accent-[#65A30D]"
-              />
-              <span>
-                Autorizo a FinLearn a enviar los totales de mi plan (ingreso, porcentajes y montos por
-                categoría) a un servicio de IA externo. Nunca se envían mi nombre, mi correo ni los
-                nombres de mis gastos.
-              </span>
-            </label>
-
-            {/* Botones de Acción + Análisis IA (HU 5.2) */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="budget-preview__actions">
               <button
                 type="button"
-                disabled={saving || savedBudget !== null}
+                disabled={saving || aiLoading || Boolean(savedBudget)}
+                aria-busy={saving}
                 onClick={handleSavePlan}
-                className="px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+                className="min-h-[52px] px-6 rounded-full bg-[#9FE870] hover:bg-[#89dc52] text-[#122612] font-bold text-sm cursor-pointer"
               >
-                {saving ? 'Guardando...' : savedBudget ? 'Plan guardado ✓' : 'Guardar mi plan'}
+                {saving ? 'Guardando…' : savedBudget ? '✓ Plan guardado' : 'Guardar mi plan'}
               </button>
-
               <button
                 type="button"
-                onClick={() => setViewStep('form')}
-                className={`px-6 py-3 rounded-full border text-xs sm:text-sm font-extrabold transition cursor-pointer ${
-                  isDark
-                    ? 'border-[#335033] hover:border-[#98E665] text-white'
-                    : 'border-[#DCE0D5] hover:border-[#122612] text-[#122612]'
-                }`}
+                disabled={saving || aiLoading}
+                onClick={() => {
+                  setSavedBudget(null);
+                  setAiExplanation(null);
+                  setConsent(false);
+                  setViewStep('form');
+                }}
+                className="min-h-[52px] px-6 rounded-full border border-[var(--budget-line)] font-bold text-sm hover:border-current cursor-pointer"
               >
                 Modificar datos
               </button>
+            </div>
 
+            <div className="budget-preview__ai">
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  disabled={saving || aiLoading}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="mt-1 shrink-0"
+                />
+                Autorizo a FinLearn a enviar únicamente los totales de este plan a un servicio de IA externo.
+              </label>
               <button
                 type="button"
-                disabled={aiLoading || !aiConsent}
+                disabled={saving || aiLoading || !consent}
+                aria-busy={aiLoading}
                 onClick={handleAnalyzeWithAi}
-                title={aiConsent ? undefined : 'Marca la casilla de autorización primero'}
                 className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isDark
                     ? 'bg-[#1E3B1E] hover:bg-[#274d27] text-[#98E665] border border-[#386638]'
@@ -2733,32 +2477,15 @@ function BudgetExperienceView({
               >
                 {aiLoading ? 'Analizando con IA...' : 'Explicar con IA ✨'}
               </button>
+              {aiLoading && <p className="text-xs" role="status">Generando explicación…</p>}
             </div>
-            {!aiConsent && (
-              <p className={`text-[11px] ${subText}`}>
-                Para usar "Explicar con IA" marca primero la casilla de autorización.
-              </p>
-            )}
-            {aiLoading && (
-              <p className={`text-[11px] ${subText}`} role="status">
-                Esto puede tardar hasta 10 segundos.
-              </p>
-            )}
-
-            {/* Resultado de Explicación IA (HU 5.2) */}
             {aiExplanation && (
               <div className="p-5 rounded-2xl bg-[#101C10] border border-[#2C462C] text-[#F3F6F1] space-y-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold uppercase tracking-wider text-[#98E665]">
-                    {aiExplanation.source === 'EXTERNAL_AI' ? 'Generado por IA ✨' : 'Explicación básica'}
+                    {aiExplanation.source === 'LOCAL_FALLBACK' ? 'Resumen local' : 'Explicación con IA'}
                   </span>
                 </div>
-                {aiExplanation.source !== 'EXTERNAL_AI' && (
-                  <p className="text-slate-400">
-                    El servicio de IA no está disponible en este momento, así que esta explicación se
-                    generó con las reglas de FinLearn. El cálculo de tu plan no cambia.
-                  </p>
-                )}
                 <p className="leading-relaxed text-slate-200">{aiExplanation.summary}</p>
                 {aiExplanation.recommendations?.length > 0 && (
                   <ul className="space-y-1.5 text-slate-300">
@@ -2773,10 +2500,10 @@ function BudgetExperienceView({
               </div>
             )}
 
-            <p className="text-[11px] text-[#7A857A]">
+            <p className="budget-preview__disclaimer">
               Simulación educativa. Los montos no representan movimientos reales de dinero.
             </p>
-          </div>
+          </section>
         </div>
       </div>
     );
@@ -2887,7 +2614,7 @@ function BudgetExperienceView({
             <label className="block text-xs font-bold mb-1.5">Regla de distribución</label>
             <select
               value={ruleId}
-              onChange={(e) => setRuleId(e.target.value)}
+              onChange={(e) => setRuleId(Number(e.target.value))}
               className={`${inputClass} font-semibold`}
             >
               {rules.length === 0 && <option value="default">50 / 30 / 20</option>}
@@ -2901,13 +2628,17 @@ function BudgetExperienceView({
 
           {/* Banner Pictórico Amarillo-Verde */}
           <div className="relative rounded-2xl overflow-hidden p-4">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
-            <div className="relative z-10">
-              <p className="text-xs sm:text-sm font-extrabold text-[#122612]">
+            <PaintTexture variant="lime" />
+            <div
+              className={`relative z-10 rounded-xl px-3 py-2 ${
+                isDark ? 'bg-[#142615] text-[#F3F6F1]' : 'bg-[#F7FBF2] text-[#163300]'
+              }`}
+            >
+              <p className="text-xs sm:text-sm font-extrabold">
                 Necesidades {activeRule.needs_pct}% · Deseos {activeRule.wants_pct}% · Ahorro{' '}
                 {activeRule.savings_pct}%
               </p>
-              <p className="text-[11px] text-[#273427] mt-0.5">
+              <p className={`mt-1 text-xs ${isDark ? 'text-[#CCDCC9]' : 'text-[#465B3E]'}`}>
                 Tus gastos fijos se incluyen dentro de su categoría.
               </p>
             </div>
@@ -2915,7 +2646,16 @@ function BudgetExperienceView({
 
           <button
             type="button"
-            onClick={handleCalculate}
+            onClick={() => {
+              if (!ruleId) return notify('err', 'Selecciona una regla de distribución disponible.');
+              if (!(incomeCop > 0) || [rentCop, transportCop, utilitiesCop, wantsCop, savingsGoalCop].some(v => !Number.isFinite(v) || v < 0)) {
+                return notify('err', 'El ingreso debe ser positivo y los demás valores no pueden ser negativos.');
+              }
+              setSavedBudget(null);
+              setAiExplanation(null);
+              setConsent(false);
+              setViewStep('result');
+            }}
             className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
           >
             Calcular mi presupuesto →
@@ -2925,7 +2665,7 @@ function BudgetExperienceView({
         {/* Tarjeta Derecha Azul Oceánica */}
         <div className="lg:col-span-4 space-y-5">
           <div className="relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="ocean" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -2954,13 +2694,22 @@ function BudgetExperienceView({
                   key={b.budget_id}
                   type="button"
                   onClick={() => {
+                    const spent = (bucket: 'NEEDS' | 'WANTS') => {
+                      const row = b.breakdown.find(r => r.bucket === bucket);
+                      return row ? row.allocated_cop - row.remaining_cop : 0;
+                    };
                     setIncomeCop(b.monthly_income_cop);
-                    if (b.rule_applied) setRuleId(String(b.rule_applied.id));
+                    setRentCop(spent('NEEDS'));
+                    setTransportCop(0);
+                    setUtilitiesCop(0);
+                    setWantsCop(spent('WANTS'));
+                    setSavingsGoalCop(b.savings_goal_cop ?? 0);
+                    setRuleId(b.rule_applied.id);
                     setSavedBudget(b);
                     setAiExplanation(null);
+                    setConsent(false);
                     setViewStep('result');
-                    // Show the last stored explanation without calling the AI again.
-                    apiRequest<AiExplanation>(`/budgets/${b.budget_id}/ai-explanation`)
+                    apiRequest<AiExplanation>('/budgets/' + b.budget_id + '/ai-explanation')
                       .then(setAiExplanation)
                       .catch(() => {});
                   }}
@@ -3015,7 +2764,7 @@ function SimulatorDarkView({
     try {
       const created = await apiRequest<SimulationState>('/simulations', {
         method: 'POST',
-        body: JSON.stringify({ scenario_id: scId }),
+        body: JSON.stringify({ scenario_id: Number(scId) }),
       });
       setSimulation(created);
     } catch (err) {
@@ -3027,12 +2776,15 @@ function SimulatorDarkView({
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios')
-      .then((res) => {
+    Promise.all([
+      apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios'),
+      apiRequest<{ id: number | null }>('/users/me/active-simulation'),
+    ]).then(([res, active]) => {
         if (cancelled) return null;
         const list = Array.isArray(res) ? res : res.items || [];
         setScenarios(list);
         if (list.length === 0) return null;
+        if (active.id) return apiRequest<SimulationState>(`/simulations/${active.id}`);
         const firstId = list[0].id;
         setSelectedScenarioId(firstId);
         return apiRequest<SimulationState>('/simulations', {
@@ -3042,6 +2794,7 @@ function SimulatorDarkView({
       })
       .then((created) => {
         if (!cancelled && created) {
+          setSelectedScenarioId(String(created.scenario_id));
           setSimulation(created);
         }
       })
@@ -3055,21 +2808,26 @@ function SimulatorDarkView({
     };
   }, [notify]);
 
-  const handleDecision = async (choiceCode: string) => {
+  const handleDecision = async (decisionId: number) => {
     if (!simulation) return;
     setLoading(true);
     try {
-      const updated = await apiRequest<SimulationState>(
-        `/simulations/${simulation.id}/decisions`,
+      const result = await apiRequest<{
+        updated_state: SimulationState;
+        decision_applied: { consequence_text: string };
+      }>(
+        `/simulations/${simulation.simulation_id}/decisions`,
         {
           method: 'POST',
           body: JSON.stringify({
             day: simulation.current_day,
-            choice: choiceCode,
+            decision_id: decisionId,
           }),
         }
       );
+      const updated = result.updated_state;
       setSimulation(updated);
+      notify('ok', result.decision_applied.consequence_text || 'Decisión registrada.');
 
       if (
         updated.current_day > 30 ||
@@ -3077,7 +2835,7 @@ function SimulatorDarkView({
         updated.status === 'FAILED'
       ) {
         const finalSummary = await apiRequest<SimulationSummary>(
-          `/simulations/${updated.id}/summary`
+          `/simulations/${updated.simulation_id}/summary`
         );
         setSummary(finalSummary);
         onRewardsEarned();
@@ -3089,7 +2847,7 @@ function SimulatorDarkView({
     }
   };
 
-  const activeScenario = scenarios.find((s) => s.id === selectedScenarioId);
+  const activeScenario = scenarios.find((s) => String(s.id) === String(selectedScenarioId));
   const baseIncome = activeScenario?.initial_balance_cop || 2000000;
   const currentBalance = simulation?.balance_cop ?? baseIncome;
   const currentSavings = simulation?.savings_cop ?? 800000;
@@ -3099,31 +2857,7 @@ function SimulatorDarkView({
   const expenseRatio =
     baseIncome > 0 ? Math.min(100, Math.round((estimatedExpenses / baseIncome) * 100)) : 0;
 
-  const fallbackOptions: SimulationChoiceOption[] = [
-    {
-      choice: 'SAVE',
-      label: 'Sacarlo de tu ingreso / priorizar liquidez',
-      description: 'Ajustas tu flujo mensual inmediato para no tocar el ahorro.',
-      impacts: ['Liquidez controlada', 'Ahorro protegido'],
-    },
-    {
-      choice: 'BALANCED',
-      label: 'Pagarlo recortando gastos variables',
-      description: 'Reacomodas el mes y recortas salidas: el gasto se mantiene bajo control.',
-      impacts: ['Gasto equilibrado', 'Bienestar -5'],
-    },
-    {
-      choice: 'SPEND',
-      label: 'Asumirlo con ahorro o crédito',
-      description: 'Cubres el imprevisto de inmediato pero reduces tus reservas.',
-      impacts: ['Reserva -COP', 'Deuda / Riesgo'],
-    },
-  ];
-
-  const options =
-    simulation?.daily_event?.options && simulation.daily_event.options.length > 0
-      ? simulation.daily_event.options
-      : fallbackOptions;
+  const options = simulation?.available_decisions ?? [];
 
   const panelBg = isDark
     ? 'bg-[#132113] border-[#243824]'
@@ -3148,7 +2882,7 @@ function SimulatorDarkView({
 
         {scenarios.length > 1 && (
           <select
-            value={selectedScenarioId}
+            value={selectedScenarioId} disabled={loading} aria-label="Escenario"
             onChange={(e) => {
               setSelectedScenarioId(e.target.value);
               startScenario(e.target.value);
@@ -3274,22 +3008,17 @@ function SimulatorDarkView({
 
         {/* Panel Derecho: Marco con Textura Azul Oceánica + Evento + Opciones */}
         <div className="lg:col-span-8 relative rounded-3xl overflow-hidden p-5 sm:p-6 flex flex-col justify-between">
-          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+          <PaintTexture variant="ocean" />
 
           {summary ? (
             <div className="relative z-10 bg-[#101C10]/95 border border-[#284228] rounded-3xl p-7 my-auto space-y-4 text-white">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#98E665]">
-                Resumen Final de los 30 Días (HU 4.3)
+                Resumen de los 30 días
               </p>
               <h3 className="text-3xl font-extrabold">
-                Puntaje Financiero: {summary.score} / 100
+                Puntaje Financiero: {summary.final_score} / 100
               </h3>
-              <p className="text-sm text-[#D6E5D6] leading-relaxed">{summary.diagnosis}</p>
-              {summary.xp_earned !== undefined && (
-                <p className="text-sm font-extrabold text-[#FDE047]">
-                  Recompensa ganada: +{summary.xp_earned} XP
-                </p>
-              )}
+              <p className="text-sm text-[#D6E5D6] leading-relaxed">{summary.recommendations.join(' ')}</p>
               <button
                 type="button"
                 onClick={() => selectedScenarioId && startScenario(selectedScenarioId)}
@@ -3304,18 +3033,13 @@ function SimulatorDarkView({
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <ParrotMascot className="w-28 h-32 shrink-0" pose="flying" />
 
-                <div className="flex-1 bg-[#122012]/95 border border-[#284228] rounded-3xl p-5 sm:p-6 text-white">
+                <div className="w-full flex-1 bg-[#122012]/95 border border-[#284228] rounded-3xl p-5 sm:p-6 text-white">
                   <h3 className="text-xl sm:text-2xl font-extrabold">
-                    {simulation?.daily_event?.title ||
-                      `Situación financiera — Día ${simulation?.current_day || 1}`}
+                    {simulation ? `Día ${simulation.current_day}` : 'Simulación'}
                   </h3>
-                  <p className="text-xs sm:text-sm text-[#C7D6C7] mt-1.5 leading-relaxed">
-                    {simulation?.daily_event?.description ||
-                      'Se presenta un gasto inesperado en tu mes. Evalúa el impacto en tu liquidez y ahorro antes de decidir.'}
+                  <p role="status" className="text-sm text-[#D6E5D6] mt-2">
+                    {loading ? 'Actualizando tu mes…' : simulation?.day_prompt ?? 'Esperando un escenario disponible…'}
                   </p>
-                  <div className="mt-3 px-4 py-2 rounded-xl bg-[#192B19] text-xs font-semibold text-[#D6E5D6]">
-                    {simulation?.daily_event?.prompt || '¿De dónde sacas la plata? Elige una opción.'}
-                  </div>
                 </div>
               </div>
 
@@ -3323,13 +3047,12 @@ function SimulatorDarkView({
               <div className="bg-[#122012]/95 border border-[#284228] rounded-3xl p-4 sm:p-5 space-y-3 text-white">
                 {options.map((opt, idx) => {
                   const letter = ['A', 'B', 'C', 'D'][idx] || 'A';
-                  const choiceCode = opt.choice || opt.code || opt.id || `OPTION_${idx + 1}`;
                   return (
                     <button
-                      key={choiceCode}
+                      key={opt.id}
                       type="button"
                       disabled={loading || !simulation}
-                      onClick={() => handleDecision(choiceCode)}
+                      onClick={() => handleDecision(opt.id)}
                       className="w-full text-left p-4 rounded-2xl bg-[#101C10] hover:bg-[#192D19] border border-[#253B25] hover:border-[#98E665] transition flex items-start gap-4 cursor-pointer disabled:opacity-50"
                     >
                       <span className="w-8 h-8 rounded-full bg-[#98E665] text-[#122612] font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">
@@ -3337,21 +3060,6 @@ function SimulatorDarkView({
                       </span>
                       <div className="flex-1">
                         <p className="text-sm font-extrabold text-white">{opt.label}</p>
-                        {opt.description && (
-                          <p className="text-xs text-[#9FB09F] mt-0.5">{opt.description}</p>
-                        )}
-                        {opt.impacts && opt.impacts.length > 0 && (
-                          <div className="flex flex-wrap gap-2 mt-2">
-                            {opt.impacts.map((imp, i) => (
-                              <span
-                                key={i}
-                                className="px-2.5 py-0.5 rounded-full bg-[#172B44] text-[#93C5FD] text-[10px] font-bold"
-                              >
-                                {imp}
-                              </span>
-                            ))}
-                          </div>
-                        )}
                       </div>
                     </button>
                   );
@@ -3375,7 +3083,7 @@ function SimulatorDarkView({
 
                 <button
                   type="button"
-                  disabled={loading || !selectedScenarioId}
+                  aria-busy={loading} disabled={loading || !selectedScenarioId}
                   onClick={() => selectedScenarioId && startScenario(selectedScenarioId)}
                   className="px-6 py-2.5 rounded-full bg-[#122012] hover:bg-[#1c331c] text-white text-xs font-extrabold transition cursor-pointer"
                 >
@@ -3447,8 +3155,12 @@ function AccountDrawer({
     }
   }, [isAdmin]);
 
+  const [pending, setPending] = useState<'profile' | 'password' | null>(null);
+
   const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
+    setPending('profile');
     try {
       const updated = await apiRequest<UserProfile>('/users/me', {
         method: 'PATCH',
@@ -3458,11 +3170,15 @@ function AccountDrawer({
       notify('ok', 'Nombre visible actualizado.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Error actualizando perfil.');
+    } finally {
+      setPending(null);
     }
   };
 
   const handleSavePassword = async (e: FormEvent) => {
     e.preventDefault();
+    if (pending) return;
+    setPending('password');
     try {
       await apiRequest('/users/me/password', {
         method: 'PATCH',
@@ -3473,11 +3189,13 @@ function AccountDrawer({
       notify('ok', 'Contraseña actualizada.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.');
+    } finally {
+      setPending(null);
     }
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end">
+    <div className="fl-overlay fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end">
       <div
         className={`w-full max-w-lg h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between shadow-2xl border-l ${
           isDark
@@ -3558,7 +3276,7 @@ function AccountDrawer({
           {/* Contenido Tab Insignias */}
           {activeTab === 'badges' && (
             <div className="space-y-4">
-              <div className="grid grid-cols-3 gap-3">
+              <div className="grid grid-cols-1 min-[400px]:grid-cols-3 gap-3">
                 <div className={`border rounded-2xl p-4 ${cardSurface}`}>
                   <p className={`text-[11px] ${subText}`}>Nivel</p>
                   <p className="text-xl font-extrabold">{gamification.level}</p>
@@ -3618,7 +3336,7 @@ function AccountDrawer({
                 onSubmit={handleSaveProfile}
                 className={`border rounded-3xl p-5 space-y-3 ${cardSurface}`}
               >
-                <h3 className="text-sm font-extrabold">Identidad (HU 2.1)</h3>
+                <h3 className="text-sm font-extrabold">Identidad</h3>
                 <input
                   type="text"
                   value={nickname}
@@ -3626,10 +3344,11 @@ function AccountDrawer({
                   className={inputClass}
                 />
                 <button
+                  disabled={Boolean(pending)} aria-busy={pending === 'profile'}
                   type="submit"
                   className="px-5 py-2.5 rounded-full bg-[#98E665] text-[#122612] text-xs font-extrabold cursor-pointer"
                 >
-                  Guardar apodo
+                  {pending === 'profile' ? 'Guardando…' : 'Guardar apodo'}
                 </button>
               </form>
 
@@ -3637,7 +3356,7 @@ function AccountDrawer({
                 onSubmit={handleSavePassword}
                 className={`border rounded-3xl p-5 space-y-3 ${cardSurface}`}
               >
-                <h3 className="text-sm font-extrabold">Cambiar contraseña (HU 2.2)</h3>
+                <h3 className="text-sm font-extrabold">Cambiar contraseña</h3>
                 <input
                   type="password"
                   required
@@ -3655,6 +3374,7 @@ function AccountDrawer({
                   className={inputClass}
                 />
                 <button
+                  disabled={Boolean(pending)} aria-busy={pending === 'password'}
                   type="submit"
                   className={`px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer ${
                     isDark
@@ -3662,7 +3382,7 @@ function AccountDrawer({
                       : 'bg-[#122612] text-white'
                   }`}
                 >
-                  Actualizar clave
+                  {pending === 'password' ? 'Guardando…' : 'Actualizar clave'}
                 </button>
               </form>
             </div>

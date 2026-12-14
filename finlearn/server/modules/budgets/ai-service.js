@@ -181,8 +181,7 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
     })
 
     if (!response.ok) {
-      const detail = (await response.text().catch(() => '')).slice(0, 300)
-      logFallback(`provider responded HTTP ${response.status} ${detail}`)
+      logFallback(`provider responded HTTP ${response.status}`)
       return buildDeterministicFallbackExplanation(anonymizedPayload)
     }
 
@@ -205,7 +204,7 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
     logFallback(
       error?.name === 'TimeoutError'
         ? `no response within ${timeoutMs} ms (AI_EXPLANATION_TIMEOUT_MS)`
-        : `request failed: ${error?.message ?? error}`,
+        : `request failed: ${error?.name ?? 'Error'}`,
     )
     return buildDeterministicFallbackExplanation(anonymizedPayload)
   }

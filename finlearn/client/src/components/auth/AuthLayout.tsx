@@ -47,16 +47,6 @@ export function AuthLayout({ mode, children }: AuthLayoutProps) {
         </section>
       </main>
       <footer className="auth-footer">Learn with confidence. Plan with purpose.</footer>
-      <svg className="mascot-filter" aria-hidden="true" width="0" height="0">
-        <defs>
-          <filter id="mascot-outline" x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
-            <feMorphology in="SourceAlpha" operator="dilate" radius="3" result="edge" />
-            <feFlood floodColor="white" result="white" />
-            <feComposite in="white" in2="edge" operator="in" result="outline" />
-            <feMerge><feMergeNode in="outline" /><feMergeNode in="SourceGraphic" /></feMerge>
-          </filter>
-        </defs>
-      </svg>
     </div>
   )
 }
