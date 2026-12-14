@@ -5,8 +5,8 @@ import { budgets } from '../budgets/schema.js'
 import { badges, userBadges } from './schema.js'
 
 const XP_PER_LEVEL = 200
-const XP_PER_LESSON = 50
-const XP_PER_PASSED_QUIZ = 40
+export const XP_PER_LESSON = 50
+export const XP_PER_PASSED_QUIZ = 40
 const XP_PER_BUDGET = 60
 const MS_PER_DAY = 24 * 60 * 60 * 1000
 

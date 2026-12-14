@@ -8,6 +8,8 @@ import {
   getLessonQuiz,
   submitQuizAttempt,
   getUserProgressSummary,
+  checkQuizAnswer,
+  getNextLesson,
 } from './handlers.js'
 import {
   createAdminLesson,
@@ -23,7 +25,9 @@ learningRouter.get('/lessons/:lessonId', requireAuth, getLessonDetail)
 learningRouter.post('/lessons/:lessonId/complete', requireAuth, completeLesson)
 learningRouter.get('/lessons/:lessonId/quiz', requireAuth, getLessonQuiz)
 learningRouter.post('/quizzes/:quizId/attempts', requireAuth, submitQuizAttempt)
+learningRouter.post('/quizzes/:quizId/questions/:questionId/check', requireAuth, checkQuizAnswer)
 learningRouter.get('/users/me/progress', requireAuth, getUserProgressSummary)
+learningRouter.get('/users/me/next-lesson', requireAuth, getNextLesson)
 
 learningRouter.post('/admin/lessons', requireAuth, requireRole('admin'), createAdminLesson)
 learningRouter.put('/admin/lessons/:id', requireAuth, requireRole('admin'), updateAdminLesson)

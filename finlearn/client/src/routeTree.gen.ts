@@ -13,6 +13,10 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as BudgetRouteImport } from './routes/budget'
 import { Route as LoginRouteImport } from './routes/login'
 import { Route as RegisterRouteImport } from './routes/register'
+import { Route as LearnIndexRouteImport } from './routes/learn.index'
+import { Route as LearnModulesModuleIdRouteImport } from './routes/learn.modules.$moduleId'
+import { Route as LearnLessonsLessonIdIndexRouteImport } from './routes/learn.lessons.$lessonId.index'
+import { Route as LearnLessonsLessonIdQuizRouteImport } from './routes/learn.lessons.$lessonId.quiz'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -34,18 +38,48 @@ const RegisterRoute = RegisterRouteImport.update({
   path: '/register',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LearnIndexRoute = LearnIndexRouteImport.update({
+  id: '/learn/',
+  path: '/learn/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnModulesModuleIdRoute = LearnModulesModuleIdRouteImport.update({
+  id: '/learn/modules/$moduleId',
+  path: '/learn/modules/$moduleId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const LearnLessonsLessonIdIndexRoute =
+  LearnLessonsLessonIdIndexRouteImport.update({
+    id: '/learn/lessons/$lessonId/',
+    path: '/learn/lessons/$lessonId/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const LearnLessonsLessonIdQuizRoute =
+  LearnLessonsLessonIdQuizRouteImport.update({
+    id: '/learn/lessons/$lessonId/quiz',
+    path: '/learn/lessons/$lessonId/quiz',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/budget': typeof BudgetRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/learn/': typeof LearnIndexRoute
+  '/learn/modules/$moduleId': typeof LearnModulesModuleIdRoute
+  '/learn/lessons/$lessonId/quiz': typeof LearnLessonsLessonIdQuizRoute
+  '/learn/lessons/$lessonId/': typeof LearnLessonsLessonIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/budget': typeof BudgetRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/learn': typeof LearnIndexRoute
+  '/learn/modules/$moduleId': typeof LearnModulesModuleIdRoute
+  '/learn/lessons/$lessonId/quiz': typeof LearnLessonsLessonIdQuizRoute
+  '/learn/lessons/$lessonId': typeof LearnLessonsLessonIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -53,13 +87,42 @@ export interface FileRoutesById {
   '/budget': typeof BudgetRoute
   '/login': typeof LoginRoute
   '/register': typeof RegisterRoute
+  '/learn/': typeof LearnIndexRoute
+  '/learn/modules/$moduleId': typeof LearnModulesModuleIdRoute
+  '/learn/lessons/$lessonId/quiz': typeof LearnLessonsLessonIdQuizRoute
+  '/learn/lessons/$lessonId/': typeof LearnLessonsLessonIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/budget' | '/login' | '/register'
+  fullPaths:
+    | '/'
+    | '/budget'
+    | '/login'
+    | '/register'
+    | '/learn/'
+    | '/learn/modules/$moduleId'
+    | '/learn/lessons/$lessonId/quiz'
+    | '/learn/lessons/$lessonId/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/budget' | '/login' | '/register'
-  id: '__root__' | '/' | '/budget' | '/login' | '/register'
+  to:
+    | '/'
+    | '/budget'
+    | '/login'
+    | '/register'
+    | '/learn'
+    | '/learn/modules/$moduleId'
+    | '/learn/lessons/$lessonId/quiz'
+    | '/learn/lessons/$lessonId'
+  id:
+    | '__root__'
+    | '/'
+    | '/budget'
+    | '/login'
+    | '/register'
+    | '/learn/'
+    | '/learn/modules/$moduleId'
+    | '/learn/lessons/$lessonId/quiz'
+    | '/learn/lessons/$lessonId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -67,6 +130,10 @@ export interface RootRouteChildren {
   BudgetRoute: typeof BudgetRoute
   LoginRoute: typeof LoginRoute
   RegisterRoute: typeof RegisterRoute
+  LearnIndexRoute: typeof LearnIndexRoute
+  LearnModulesModuleIdRoute: typeof LearnModulesModuleIdRoute
+  LearnLessonsLessonIdQuizRoute: typeof LearnLessonsLessonIdQuizRoute
+  LearnLessonsLessonIdIndexRoute: typeof LearnLessonsLessonIdIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -99,6 +166,34 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof RegisterRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/learn/': {
+      id: '/learn/'
+      path: '/learn'
+      fullPath: '/learn/'
+      preLoaderRoute: typeof LearnIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn/modules/$moduleId': {
+      id: '/learn/modules/$moduleId'
+      path: '/learn/modules/$moduleId'
+      fullPath: '/learn/modules/$moduleId'
+      preLoaderRoute: typeof LearnModulesModuleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn/lessons/$lessonId/': {
+      id: '/learn/lessons/$lessonId/'
+      path: '/learn/lessons/$lessonId'
+      fullPath: '/learn/lessons/$lessonId/'
+      preLoaderRoute: typeof LearnLessonsLessonIdIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/learn/lessons/$lessonId/quiz': {
+      id: '/learn/lessons/$lessonId/quiz'
+      path: '/learn/lessons/$lessonId/quiz'
+      fullPath: '/learn/lessons/$lessonId/quiz'
+      preLoaderRoute: typeof LearnLessonsLessonIdQuizRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -107,6 +202,10 @@ const rootRouteChildren: RootRouteChildren = {
   BudgetRoute: BudgetRoute,
   LoginRoute: LoginRoute,
   RegisterRoute: RegisterRoute,
+  LearnIndexRoute: LearnIndexRoute,
+  LearnModulesModuleIdRoute: LearnModulesModuleIdRoute,
+  LearnLessonsLessonIdQuizRoute: LearnLessonsLessonIdQuizRoute,
+  LearnLessonsLessonIdIndexRoute: LearnLessonsLessonIdIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

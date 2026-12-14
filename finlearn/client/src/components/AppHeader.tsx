@@ -18,6 +18,7 @@ export function AppHeader() {
         </Link>
         <nav className="app-nav" aria-label="Main">
           <Link to="/" activeOptions={{ exact: true }} activeProps={{ className: "is-active" }}>Home</Link>
+          <Link to="/learn" activeProps={{ className: "is-active" }}>Learn</Link>
           <Link to="/budget" activeProps={{ className: "is-active" }}>My budget</Link>
         </nav>
         <button type="button" className="auth-header-link app-logout" onClick={handleLogout}>Log out</button>

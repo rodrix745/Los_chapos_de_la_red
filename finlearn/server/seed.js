@@ -218,6 +218,7 @@ async function seedQuizzes() {
       questions: [
         {
           prompt: '¿Qué monto debes tomar como base para armar tu presupuesto mensual en COP?',
+          explanation: 'El presupuesto se arma sobre el ingreso neto: lo que realmente recibes después de los descuentos obligatorios de salud y pensión. El salario bruto incluye dinero que nunca llega a tu bolsillo, y el cupo de la tarjeta es deuda, no ingreso.',
           options: [
             {
               text: 'El ingreso neto mensual después de descuentos obligatorios de salud y pensión',
@@ -235,6 +236,7 @@ async function seedQuizzes() {
         },
         {
           prompt: '¿Cuál de los siguientes rubros corresponde típicamente a un gasto fijo mensual?',
+          explanation: 'Un gasto fijo mantiene un valor estable cada mes, como el arriendo. Las salidas y las compras por impulso son gastos variables: cambian según tus decisiones.',
           options: [
             {
               text: 'El canon de arriendo de vivienda',
@@ -259,6 +261,7 @@ async function seedQuizzes() {
       questions: [
         {
           prompt: 'En la regla 50/30/20, ¿qué porcentaje del ingreso neto mensual se destina al ahorro (SAVINGS)?',
+          explanation: 'La regla 50/30/20 reparte el ingreso así: 50 % necesidades, 30 % deseos y 20 % ahorro.',
           options: [
             { text: '20 %', isCorrect: true },
             { text: '50 %', isCorrect: false },
@@ -267,6 +270,7 @@ async function seedQuizzes() {
         },
         {
           prompt: 'Si ganas 2.500.000 COP netos al mes y aplicas la regla 50/30/20, ¿cuánto corresponde al tope de necesidades (NEEDS)?',
+          explanation: 'Las necesidades son el 50 % del ingreso: 2.500.000 × 0,50 = 1.250.000 COP. Los 750.000 COP corresponden a los deseos (30 %) y los 500.000 COP al ahorro (20 %).',
           options: [
             { text: '1.250.000 COP', isCorrect: true },
             { text: '750.000 COP', isCorrect: false },
@@ -282,6 +286,7 @@ async function seedQuizzes() {
       questions: [
         {
           prompt: '¿Cuántos meses de gastos esenciales (NEEDS) se recomienda cubrir con un fondo de emergencia?',
+          explanation: 'Un fondo de emergencia debe cubrir entre 3 y 6 meses de gastos esenciales, para que un imprevisto o una pérdida de ingresos no te obligue a endeudarte.',
           options: [
             { text: 'Entre 3 y 6 meses de gastos esenciales', isCorrect: true },
             { text: 'Exactamente 1 semana de gastos de entretenimiento', isCorrect: false },
@@ -290,6 +295,7 @@ async function seedQuizzes() {
         },
         {
           prompt: '¿Cuál es la mejor práctica para construir el fondo de emergencia de manera constante?',
+          explanation: 'Automatizar la transferencia apenas recibes tu ingreso convierte el ahorro en un hábito; esperar a que sobre dinero casi nunca funciona, y los activos ilíquidos no te sirven en una emergencia.',
           options: [
             {
               text: 'Automatizar la transferencia apenas recibes tu ingreso o quincena',
@@ -314,6 +320,7 @@ async function seedQuizzes() {
       questions: [
         {
           prompt: '¿Qué ocurre con tu flujo de caja futuro cuando difieres gastos cotidianos a varias cuotas con interés?',
+          explanation: 'Las cuotas comprometen tu ingreso de los próximos meses y los intereses encarecen la compra, así que tu liquidez futura se reduce.',
           options: [
             {
               text: 'Se reduce tu liquidez mensual futura debido al pago de capital e intereses corrientes',
@@ -331,6 +338,7 @@ async function seedQuizzes() {
         },
         {
           prompt: '¿En qué situación resulta más prudente utilizar financiamiento?',
+          explanation: 'El crédito tiene sentido para activos productivos o emergencias planificadas que puedes pagar. Usarlo para gastos recurrentes o para tapar otra deuda empeora tu situación.',
           options: [
             {
               text: 'Para activos productivos o emergencias planificadas dentro de tu capacidad de pago',
@@ -405,12 +413,25 @@ async function seedQuizzes() {
         if ('orderIndex' in questionsTable) {
           questionValues.orderIndex = qIdx + 1
         }
+        if ('explanation' in questionsTable) {
+          questionValues.explanation = qSpec.explanation ?? ''
+        }
 
         ;[questionRow] = await db
           .insert(questionsTable)
           .values(questionValues)
           .returning()
         createdQuestions += 1
+      } else if (
+        'explanation' in questionsTable &&
+        qSpec.explanation &&
+        !questionRow.explanation
+      ) {
+        // Databases seeded before explanations existed: fill them in, never overwrite an edited one.
+        await db
+          .update(questionsTable)
+          .set({ explanation: qSpec.explanation })
+          .where(eq(questionsTable.id, questionRow.id))
       }
 
       for (let oIdx = 0; oIdx < qSpec.options.length; oIdx += 1) {
