@@ -17,6 +17,17 @@ const TOKEN_STORAGE_KEYS = [
   'token',
 ];
 
+const THEME_STORAGE_KEY = 'finlearn_ui_theme';
+
+type ThemeMode = 'dark' | 'light';
+
+function getStoredTheme(): ThemeMode {
+  if (typeof window === 'undefined') return 'dark';
+  const saved = window.localStorage.getItem(THEME_STORAGE_KEY);
+  if (saved === 'light' || saved === 'dark') return saved;
+  return 'dark';
+}
+
 function getStoredToken(): string | null {
   for (const storage of [localStorage, sessionStorage]) {
     for (const key of TOKEN_STORAGE_KEYS) {
@@ -307,11 +318,12 @@ interface SimulationSummary {
 }
 
 // ============================================================================
-// ACTIVOS VISUALES DE LOS MOCKUPS (TEXTURAS PICTÓRICAS + MASCOTA STICKER)
+// ACTIVOS VISUALES DE LOS MOCKUPS (TEXTURAS PICTÓRICAS + MASCOTA + HERO INICIO)
 // ============================================================================
 
 interface FinLearnAssetOverrides {
   mascotUrl?: string;
+  homeHeroUrl?: string;
   limeTextureUrl?: string;
   oceanTextureUrl?: string;
   brandUrl?: string;
@@ -328,15 +340,18 @@ function getRuntimeAssetOverrides(): FinLearnAssetOverrides {
 const RUNTIME_ASSETS = getRuntimeAssetOverrides();
 
 /**
- * Textura pictórica en tonos amarillo-lima-verde bosque (Mockups 01, 02, 03, 05, 07, 08)
+ * Textura pictórica en tonos amarillo-lima-verde bosque
  */
 function LimePaintTexture({ className = '' }: { className?: string }) {
-  if (RUNTIME_ASSETS.limeTextureUrl) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (RUNTIME_ASSETS.limeTextureUrl && !imgFailed) {
     return (
       <img
         src={RUNTIME_ASSETS.limeTextureUrl}
         alt=""
         aria-hidden="true"
+        onError={() => setImgFailed(true)}
         className={`object-cover pointer-events-none ${className}`}
       />
     );
@@ -382,15 +397,18 @@ function LimePaintTexture({ className = '' }: { className?: string }) {
 }
 
 /**
- * Textura pictórica en tonos azul-turquesa-esmeralda oceánico (Mockups 04, 06, 07, 08, 09)
+ * Textura pictórica en tonos azul-turquesa-esmeralda oceánico
  */
 function OceanPaintTexture({ className = '' }: { className?: string }) {
-  if (RUNTIME_ASSETS.oceanTextureUrl) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (RUNTIME_ASSETS.oceanTextureUrl && !imgFailed) {
     return (
       <img
         src={RUNTIME_ASSETS.oceanTextureUrl}
         alt=""
         aria-hidden="true"
+        onError={() => setImgFailed(true)}
         className={`object-cover pointer-events-none ${className}`}
       />
     );
@@ -436,24 +454,24 @@ function OceanPaintTexture({ className = '' }: { className?: string }) {
 }
 
 /**
- * Barra de progreso horizontal rellena con textura pictórica (Mockups 03, 04, 05, 06, 08, 09)
+ * Barra de progreso horizontal rellena con textura pictórica
  */
 function PainterlyProgressBar({
   percent,
   variant = 'ocean',
   heightClass = 'h-2.5',
-  darkTrack = false,
+  isDark = true,
 }: {
   percent: number;
   variant?: 'ocean' | 'lime';
   heightClass?: string;
-  darkTrack?: boolean;
+  isDark?: boolean;
 }) {
   const safePct = Math.max(4, Math.min(100, Math.round(percent)));
   return (
     <div
       className={`w-full ${heightClass} rounded-full overflow-hidden ${
-        darkTrack ? 'bg-[#223422]' : 'bg-[#E3E6DC]'
+        isDark ? 'bg-[#223422]' : 'bg-[#E3E6DC]'
       }`}
     >
       <div
@@ -480,11 +498,14 @@ function ParrotMascot({
   className?: string;
   pose?: 'standing' | 'flying';
 }) {
-  if (RUNTIME_ASSETS.mascotUrl) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (RUNTIME_ASSETS.mascotUrl && !imgFailed) {
     return (
       <img
         src={RUNTIME_ASSETS.mascotUrl}
         alt="Mascota FinLearn"
+        onError={() => setImgFailed(true)}
         className={`${className} object-contain drop-shadow-md select-none`}
       />
     );
@@ -554,16 +575,120 @@ function ParrotMascot({
   );
 }
 
-function FinLearnLogo({ dark = false }: { dark?: boolean }) {
-  if (RUNTIME_ASSETS.brandUrl) {
-    return <img src={RUNTIME_ASSETS.brandUrl} alt="FinLearn" className="h-9 w-auto object-contain" />;
+/**
+ * Ilustración Visual Principal del Inicio (con soporte para imagen personalizada + fallback vectorial)
+ */
+function HomeHeroArtwork({ isDark }: { isDark: boolean }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (RUNTIME_ASSETS.homeHeroUrl && !imgFailed) {
+    return (
+      <img
+        src={RUNTIME_ASSETS.homeHeroUrl}
+        alt="Ilustración de aprendizaje financiero FinLearn"
+        onError={() => setImgFailed(true)}
+        className="w-full h-48 sm:h-52 object-cover rounded-2xl shadow-md"
+      />
+    );
+  }
+
+  return (
+    <div
+      className={`relative w-full sm:w-64 h-48 rounded-2xl overflow-hidden flex items-center justify-center p-4 shrink-0 border ${
+        isDark ? 'border-[#2E4B2E]' : 'border-[#D7DFCA]'
+      }`}
+    >
+      <OceanPaintTexture className="absolute inset-0 w-full h-full opacity-90" />
+
+      {/* Tarjeta flotante de crecimiento COP detrás de la mascota */}
+      <svg
+        viewBox="0 0 260 190"
+        className="relative z-10 w-full h-full drop-shadow-md"
+        aria-label="Progreso financiero FinLearn"
+      >
+        {/* Panel translúcido de métricas */}
+        <rect
+          x="14"
+          y="20"
+          width="150"
+          height="136"
+          rx="18"
+          fill="#0F1F14"
+          fillOpacity="0.9"
+          stroke="#98E665"
+          strokeOpacity="0.45"
+          strokeWidth="1.5"
+        />
+        <text x="28" y="44" fill="#98E665" fontSize="10" fontWeight="800" fontFamily="sans-serif">
+          META MENSUAL COP
+        </text>
+        <text x="28" y="65" fill="#FFFFFF" fontSize="15" fontWeight="800" fontFamily="sans-serif">
+          50 / 30 / 20
+        </text>
+
+        {/* Barras de progreso de ahorro */}
+        <rect x="28" y="82" width="22" height="54" rx="6" fill="#1E3A26" />
+        <rect x="28" y="106" width="22" height="30" rx="6" fill="#38BDF8" />
+
+        <rect x="60" y="82" width="22" height="54" rx="6" fill="#1E3A26" />
+        <rect x="60" y="94" width="22" height="42" rx="6" fill="#A3E635" />
+
+        <rect x="92" y="82" width="22" height="54" rx="6" fill="#1E3A26" />
+        <rect x="92" y="84" width="22" height="52" rx="6" fill="#FDE047" />
+
+        {/* Línea de tendencia ascendente */}
+        <polyline
+          points="36,104 70,92 104,78 138,62"
+          fill="none"
+          stroke="#98E665"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <circle cx="138" cy="62" r="5" fill="#FDE047" />
+
+        {/* Moneda COP flotante */}
+        <circle cx="212" cy="36" r="18" fill="#FDE047" stroke="#FFFFFF" strokeWidth="3" />
+        <text
+          x="212"
+          y="41"
+          textAnchor="middle"
+          fill="#122612"
+          fontSize="13"
+          fontWeight="900"
+          fontFamily="sans-serif"
+        >
+          $
+        </text>
+      </svg>
+
+      {/* Mascota FinLearn superpuesta a la derecha */}
+      <div className="absolute right-1 bottom-0 z-20 pointer-events-none">
+        <ParrotMascot className="w-28 h-32" pose="flying" />
+      </div>
+    </div>
+  );
+}
+
+function FinLearnLogo({ isDark = true }: { isDark?: boolean }) {
+  const [imgFailed, setImgFailed] = useState(false);
+
+  if (RUNTIME_ASSETS.brandUrl && !imgFailed) {
+    return (
+      <img
+        src={RUNTIME_ASSETS.brandUrl}
+        alt="FinLearn"
+        onError={() => setImgFailed(true)}
+        className="h-9 w-auto object-contain"
+      />
+    );
   }
   return (
-    <div className="flex items-center gap-2 select-none">
+    <div className="flex items-center gap-2.5 select-none">
       <ParrotMascot className="w-9 h-9" pose="standing" />
       <span
         className={`text-xl font-extrabold tracking-tight ${
-          dark ? 'text-white' : 'text-[#122612]'
+          isDark ? 'text-white' : 'text-[#122612]'
         }`}
       >
         FinLearn
@@ -572,11 +697,37 @@ function FinLearnLogo({ dark = false }: { dark?: boolean }) {
   );
 }
 
+function ThemeToggleButton({
+  theme,
+  onToggle,
+}: {
+  theme: ThemeMode;
+  onToggle: () => void;
+}) {
+  const isDark = theme === 'dark';
+  return (
+    <button
+      type="button"
+      onClick={onToggle}
+      title={isDark ? 'Cambiar a tema claro' : 'Cambiar a tema oscuro'}
+      className={`px-3 py-1.5 rounded-full text-xs font-extrabold border transition flex items-center gap-1.5 cursor-pointer ${
+        isDark
+          ? 'bg-[#162716] border-[#2C462C] text-[#D8E8D8] hover:border-[#98E665]'
+          : 'bg-[#F6F7F2] border-[#DCE0D5] text-[#122612] hover:border-[#65A30D]'
+      }`}
+    >
+      <span>{isDark ? '☀️' : '🌙'}</span>
+      <span className="hidden sm:inline">{isDark ? 'Claro' : 'Oscuro'}</span>
+    </button>
+  );
+}
+
 // ============================================================================
 // COMPONENTE PRINCIPAL DE LA APLICACIÓN
 // ============================================================================
 
 export function App() {
+  const [theme, setTheme] = useState<ThemeMode>(() => getStoredTheme());
   const [token, setToken] = useState<string | null>(() => getStoredToken());
   const [user, setUser] = useState<UserProfile | null>(null);
   const [gamification, setGamification] = useState<GamificationSummary>({
@@ -590,6 +741,18 @@ export function App() {
   const [drawerTab, setDrawerTab] = useState<DrawerTabKey>('badges');
   const [bootLoading, setBootLoading] = useState<boolean>(() => Boolean(getStoredToken()));
   const [globalToast, setGlobalToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
+
+  const isDark = theme === 'dark';
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => {
+      const next: ThemeMode = prev === 'dark' ? 'light' : 'dark';
+      if (typeof window !== 'undefined') {
+        window.localStorage.setItem(THEME_STORAGE_KEY, next);
+      }
+      return next;
+    });
+  }, []);
 
   const notify = useCallback((type: 'ok' | 'err', text: string) => {
     setGlobalToast({ type, text });
@@ -699,7 +862,11 @@ export function App() {
 
   if (bootLoading) {
     return (
-      <div className="min-h-screen bg-[#F6F7F2] flex items-center justify-center text-[#122612] font-sans">
+      <div
+        className={`min-h-screen flex items-center justify-center font-sans ${
+          isDark ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
+        }`}
+      >
         <div className="flex flex-col items-center gap-3">
           <ParrotMascot className="w-16 h-16 animate-bounce" pose="flying" />
           <p className="text-sm font-bold">Cargando tu espacio en FinLearn...</p>
@@ -709,10 +876,15 @@ export function App() {
   }
 
   if (!token || !user) {
-    return <AuthPortal onAuthenticated={handleAuthenticated} />;
+    return (
+      <AuthPortal
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        onAuthenticated={handleAuthenticated}
+      />
+    );
   }
 
-  const isDarkSim = activeNav === 'simulator';
   const initials = getInitials(user.nickname || user.email);
   const isAdmin = user.role === 'admin';
 
@@ -731,16 +903,16 @@ export function App() {
   return (
     <div
       className={`min-h-screen font-sans flex flex-col transition-colors duration-300 ${
-        isDarkSim ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
+        isDark ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
       }`}
     >
-      {/* Barra Superior Fiel a los Mockups 03 a 09 */}
+      {/* Barra Superior Unificada (Respeta el tema en TODAS las pestañas) */}
       <header
-        className={`border-b sticky top-0 z-30 transition-colors ${
-          isDarkSim
+        className={`border-b sticky top-0 z-30 transition-colors backdrop-blur-sm ${
+          isDark
             ? 'bg-[#0D190D]/95 border-[#1E311E]'
             : 'bg-white/95 border-[#E6E8DF]'
-        } backdrop-blur-sm`}
+        }`}
       >
         <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[72px] py-3.5 flex items-center justify-between gap-4">
           <button
@@ -751,7 +923,7 @@ export function App() {
             }}
             className="cursor-pointer focus:outline-none"
           >
-            <FinLearnLogo dark={isDarkSim} />
+            <FinLearnLogo isDark={isDark} />
           </button>
 
           {/* Enlaces Centrales con Subrayado Verde Lima Activo */}
@@ -768,10 +940,10 @@ export function App() {
                   }}
                   className={`py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition cursor-pointer ${
                     active
-                      ? isDarkSim
+                      ? isDark
                         ? 'border-[#98E665] text-white'
                         : 'border-[#7ED348] text-[#122612]'
-                      : isDarkSim
+                      : isDark
                       ? 'border-transparent text-[#9FB09F] hover:text-white'
                       : 'border-transparent text-[#4B584B] hover:text-[#122612]'
                   }`}
@@ -782,8 +954,10 @@ export function App() {
             })}
           </nav>
 
-          {/* Avatar Circular Pictórico (JD) -> Abre Logros, Perfil y Admin */}
-          <div className="flex items-center gap-3">
+          {/* Selector de Tema + Avatar Circular Pictórico */}
+          <div className="flex items-center gap-2.5 sm:gap-3">
+            <ThemeToggleButton theme={theme} onToggle={toggleTheme} />
+
             <button
               type="button"
               onClick={() => setDrawerOpen(true)}
@@ -803,7 +977,7 @@ export function App() {
           <div
             className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border flex items-center justify-between ${
               globalToast.type === 'ok'
-                ? isDarkSim
+                ? isDark
                   ? 'bg-[#162B16] border-[#386638] text-[#B8F58E]'
                   : 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
                 : 'bg-rose-950/90 border-rose-700 text-rose-100'
@@ -825,6 +999,7 @@ export function App() {
       <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8">
         {activeNav === 'home' && (
           <HomeDashboardView
+            isDark={isDark}
             user={user}
             gamification={gamification}
             onOpenLesson={openLessonFromHome}
@@ -838,6 +1013,7 @@ export function App() {
 
         {activeNav === 'learn' && (
           <LearnExperienceView
+            isDark={isDark}
             initialLessonId={selectedLessonId}
             onClearInitialLesson={handleClearInitialLesson}
             onXpUpdated={() => refreshGamificationAndUser(token)}
@@ -845,10 +1021,11 @@ export function App() {
           />
         )}
 
-        {activeNav === 'budgets' && <BudgetExperienceView notify={notify} />}
+        {activeNav === 'budgets' && <BudgetExperienceView isDark={isDark} notify={notify} />}
 
         {activeNav === 'simulator' && (
           <SimulatorDarkView
+            isDark={isDark}
             onRewardsEarned={() => refreshGamificationAndUser(token)}
             notify={notify}
           />
@@ -858,6 +1035,7 @@ export function App() {
       {/* Panel Deslizable del Avatar (Insignias HU 2.7, Perfil HU 2.1/2.2, Admin RBAC HU 1.3/5.1) */}
       {drawerOpen && (
         <AccountDrawer
+          isDark={isDark}
           user={user}
           gamification={gamification}
           activeTab={drawerTab}
@@ -878,10 +1056,15 @@ export function App() {
 // ============================================================================
 
 function AuthPortal({
+  theme,
+  onToggleTheme,
   onAuthenticated,
 }: {
+  theme: ThemeMode;
+  onToggleTheme: () => void;
   onAuthenticated: (token: string, user?: UserProfile) => void;
 }) {
+  const isDark = theme === 'dark';
   const [mode, setMode] = useState<'login' | 'register' | 'reset'>('login');
   const [email, setEmail] = useState('aprendiz@finlearn.co');
   const [password, setPassword] = useState('Aprendiz1234!');
@@ -965,43 +1148,70 @@ function AuthPortal({
   };
 
   return (
-    <div className="min-h-screen bg-[#F6F7F2] text-[#122612] flex flex-col">
-      {/* Cabecera Superior Igual a Mockups 01 y 02 */}
-      <header className="bg-white border-b border-[#E6E8DF]">
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between">
-          <FinLearnLogo />
-          <button
-            type="button"
-            onClick={() => {
-              setErrorMsg(null);
-              setInfoMsg(null);
-              setMode(mode === 'register' ? 'login' : 'register');
-            }}
-            className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
-          >
-            {mode === 'register' ? 'Ya tengo cuenta' : 'Crear cuenta'}
-          </button>
+    <div
+      className={`min-h-screen flex flex-col transition-colors duration-300 ${
+        isDark ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
+      }`}
+    >
+      {/* Cabecera Superior */}
+      <header
+        className={`border-b ${
+          isDark ? 'bg-[#0D190D] border-[#1E311E]' : 'bg-white border-[#E6E8DF]'
+        }`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between gap-4">
+          <FinLearnLogo isDark={isDark} />
+          <div className="flex items-center gap-3">
+            <ThemeToggleButton theme={theme} onToggle={onToggleTheme} />
+            <button
+              type="button"
+              onClick={() => {
+                setErrorMsg(null);
+                setInfoMsg(null);
+                setMode(mode === 'register' ? 'login' : 'register');
+              }}
+              className={`text-xs sm:text-sm font-semibold underline underline-offset-4 cursor-pointer ${
+                isDark ? 'text-[#98E665]' : 'text-[#122612]'
+              }`}
+            >
+              {mode === 'register' ? 'Ya tengo cuenta' : 'Crear cuenta'}
+            </button>
+          </div>
         </div>
       </header>
 
-      {/* Contenedor Centrado de 2 Tarjetas (Mockups 01 y 02) */}
+      {/* Contenedor Centrado de 2 Tarjetas */}
       <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-10">
         <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
           {/* Tarjeta Izquierda con Textura Amarillo-Verde y Mascota */}
           <div className="relative rounded-[28px] overflow-hidden p-6 sm:p-7 flex flex-col justify-between min-h-[520px] shadow-xs">
             <LimePaintTexture className="absolute inset-0 w-full h-full" />
 
-            {/* Caja Blanca Superior */}
-            <div className="relative z-10 bg-white rounded-3xl p-6 sm:p-7 shadow-xs">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+            {/* Caja Superior */}
+            <div
+              className={`relative z-10 rounded-3xl p-6 sm:p-7 shadow-xs ${
+                isDark
+                  ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                  : 'bg-white text-[#122612]'
+              }`}
+            >
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+                  isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+                }`}
+              >
                 APRENDE. PRACTICA. AVANZA.
               </p>
-              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#122612] leading-[1.1] tracking-tight">
+              <h2 className="text-3xl sm:text-4xl font-extrabold leading-[1.1] tracking-tight">
                 Tu dinero.
                 <br />
                 Tu próxima aventura.
               </h2>
-              <p className="text-xs sm:text-sm text-[#4B584B] mt-3 leading-relaxed">
+              <p
+                className={`text-xs sm:text-sm mt-3 leading-relaxed ${
+                  isDark ? 'text-[#C7D6C7]' : 'text-[#4B584B]'
+                }`}
+              >
                 Entiende tus finanzas con lecciones cortas y crea un presupuesto para tu vida
                 cotidiana en pesos colombianos.
               </p>
@@ -1015,31 +1225,47 @@ function AuthPortal({
               />
             </div>
 
-            {/* Caja Blanca Inferior con Pasos 01, 02, 03 */}
-            <div className="relative z-10 bg-white rounded-3xl p-5 sm:p-6 shadow-xs space-y-2.5 text-xs sm:text-sm font-semibold text-[#122612]">
+            {/* Caja Inferior con Pasos 01, 02, 03 */}
+            <div
+              className={`relative z-10 rounded-3xl p-5 sm:p-6 shadow-xs space-y-2.5 text-xs sm:text-sm font-semibold ${
+                isDark
+                  ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                  : 'bg-white text-[#122612]'
+              }`}
+            >
               <p>
-                <span className="text-[#6F7C6F] font-bold mr-2">01 ·</span>
+                <span className={`font-bold mr-2 ${isDark ? 'text-[#98E665]' : 'text-[#6F7C6F]'}`}>
+                  01 ·
+                </span>
                 Aprende a tu ritmo
               </p>
               <p>
-                <span className="text-[#6F7C6F] font-bold mr-2">02 ·</span>
+                <span className={`font-bold mr-2 ${isDark ? 'text-[#98E665]' : 'text-[#6F7C6F]'}`}>
+                  02 ·
+                </span>
                 Practica con ejemplos
               </p>
               <p>
-                <span className="text-[#6F7C6F] font-bold mr-2">03 ·</span>
+                <span className={`font-bold mr-2 ${isDark ? 'text-[#98E665]' : 'text-[#6F7C6F]'}`}>
+                  03 ·
+                </span>
                 Guarda tu progreso
               </p>
             </div>
           </div>
 
-          {/* Tarjeta Derecha Blanca con Formulario */}
-          <div className="bg-white border border-[#E6E8DF] rounded-[28px] p-7 sm:p-10 flex flex-col justify-center">
-            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+          {/* Tarjeta Derecha con Formulario */}
+          <div
+            className={`border rounded-[28px] p-7 sm:p-10 flex flex-col justify-center ${
+              isDark ? 'bg-[#132113] border-[#243824]' : 'bg-white border-[#E6E8DF]'
+            }`}
+          >
+            <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
               {mode === 'login' && 'Qué bueno verte.'}
               {mode === 'register' && 'Crea tu cuenta.'}
               {mode === 'reset' && 'Recupera tu acceso.'}
             </h1>
-            <p className="text-sm text-[#5A655A] mt-2 mb-7">
+            <p className={`text-sm mt-2 mb-7 ${isDark ? 'text-[#9FB09F]' : 'text-[#5A655A]'}`}>
               {mode === 'login' && 'Continúa tu aprendizaje donde lo dejaste.'}
               {mode === 'register' && 'Un solo perfil para tus lecciones y tus planes.'}
               {mode === 'reset' && 'Solicita o confirma tu token de restablecimiento.'}
@@ -1048,46 +1274,52 @@ function AuthPortal({
             <form onSubmit={handleSubmit} className="space-y-4">
               {mode === 'register' && (
                 <div>
-                  <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                    Nombre visible
-                  </label>
+                  <label className="block text-xs font-bold mb-1.5">Nombre visible</label>
                   <input
                     type="text"
                     required
                     value={nickname}
                     onChange={(e) => setNickname(e.target.value)}
                     placeholder="Tu nombre"
-                    className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
+                    className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#98E665] ${
+                      isDark
+                        ? 'bg-[#101C10] border-[#2A3F2A] text-white'
+                        : 'bg-white border-[#DCE0D5] text-[#122612]'
+                    }`}
                   />
                 </div>
               )}
 
               <div>
-                <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                  Correo electrónico
-                </label>
+                <label className="block text-xs font-bold mb-1.5">Correo electrónico</label>
                 <input
                   type="email"
                   required
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
                   placeholder="tu@correo.com"
-                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
+                  className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#98E665] ${
+                    isDark
+                      ? 'bg-[#101C10] border-[#2A3F2A] text-white'
+                      : 'bg-white border-[#DCE0D5] text-[#122612]'
+                  }`}
                 />
               </div>
 
               {mode !== 'reset' && (
                 <div>
-                  <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                    Contraseña
-                  </label>
+                  <label className="block text-xs font-bold mb-1.5">Contraseña</label>
                   <input
                     type="password"
                     required
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     placeholder="Al menos 8 caracteres"
-                    className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
+                    className={`w-full px-4 py-3 rounded-2xl border text-sm focus:outline-none focus:border-[#98E665] ${
+                      isDark
+                        ? 'bg-[#101C10] border-[#2A3F2A] text-white'
+                        : 'bg-white border-[#DCE0D5] text-[#122612]'
+                    }`}
                   />
                 </div>
               )}
@@ -1095,7 +1327,7 @@ function AuthPortal({
               {mode === 'reset' && (
                 <>
                   <div>
-                    <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                    <label className="block text-xs font-bold mb-1.5">
                       Token recibido (déjalo vacío para solicitarlo)
                     </label>
                     <input
@@ -1103,20 +1335,26 @@ function AuthPortal({
                       value={resetToken}
                       onChange={(e) => setResetToken(e.target.value)}
                       placeholder="Pega aquí el token"
-                      className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                      className={`w-full px-4 py-3 rounded-2xl border text-sm ${
+                        isDark
+                          ? 'bg-[#101C10] border-[#2A3F2A] text-white'
+                          : 'bg-white border-[#DCE0D5] text-[#122612]'
+                      }`}
                     />
                   </div>
                   {resetToken.trim() && (
                     <div>
-                      <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                        Nueva contraseña
-                      </label>
+                      <label className="block text-xs font-bold mb-1.5">Nueva contraseña</label>
                       <input
                         type="password"
                         required
                         value={newPassword}
                         onChange={(e) => setNewPassword(e.target.value)}
-                        className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                        className={`w-full px-4 py-3 rounded-2xl border text-sm ${
+                          isDark
+                            ? 'bg-[#101C10] border-[#2A3F2A] text-white'
+                            : 'bg-white border-[#DCE0D5] text-[#122612]'
+                        }`}
                       />
                     </div>
                   )}
@@ -1128,7 +1366,9 @@ function AuthPortal({
                   <button
                     type="button"
                     onClick={() => setMode('reset')}
-                    className="text-xs font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+                    className={`text-xs font-semibold underline underline-offset-4 cursor-pointer ${
+                      isDark ? 'text-[#98E665]' : 'text-[#122612]'
+                    }`}
                   >
                     ¿Olvidaste tu contraseña?
                   </button>
@@ -1136,13 +1376,19 @@ function AuthPortal({
               )}
 
               {errorMsg && (
-                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                <div className="p-3 rounded-2xl bg-rose-950/80 border border-rose-700 text-rose-200 text-xs font-semibold">
                   {errorMsg}
                 </div>
               )}
 
               {infoMsg && (
-                <div className="p-3 rounded-2xl bg-[#EEF9E6] border border-[#B6E694] text-[#184418] text-xs font-semibold">
+                <div
+                  className={`p-3 rounded-2xl border text-xs font-semibold ${
+                    isDark
+                      ? 'bg-[#162B16] border-[#386638] text-[#B8F58E]'
+                      : 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
+                  }`}
+                >
                   {infoMsg}
                 </div>
               )}
@@ -1169,7 +1415,9 @@ function AuthPortal({
                 <button
                   type="button"
                   onClick={() => setMode('register')}
-                  className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+                  className={`text-xs sm:text-sm font-semibold underline underline-offset-4 cursor-pointer ${
+                    isDark ? 'text-[#98E665]' : 'text-[#122612]'
+                  }`}
                 >
                   ¿Primera vez aquí? Crea tu cuenta
                 </button>
@@ -1177,7 +1425,9 @@ function AuthPortal({
                 <button
                   type="button"
                   onClick={() => setMode('login')}
-                  className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+                  className={`text-xs sm:text-sm font-semibold underline underline-offset-4 cursor-pointer ${
+                    isDark ? 'text-[#98E665]' : 'text-[#122612]'
+                  }`}
                 >
                   ¿Ya tienes cuenta? Inicia sesión
                 </button>
@@ -1194,16 +1444,18 @@ function AuthPortal({
 }
 
 // ============================================================================
-// 2. VISTA INICIO / DASHBOARD (MOCKUP 03-home-escritorio)
+// 2. VISTA INICIO / DASHBOARD (CON ILUSTRACIÓN PRINCIPAL Y MODO OSCURO/CLARO)
 // ============================================================================
 
 function HomeDashboardView({
+  isDark,
   user,
   gamification,
   onOpenLesson,
   onNavigate,
   onOpenDrawer,
 }: {
+  isDark: boolean;
   user: UserProfile;
   gamification: GamificationSummary;
   onOpenLesson: (lessonId?: string) => void;
@@ -1245,17 +1497,26 @@ function HomeDashboardView({
   const nextLesson = allLessons.find((l) => !l.completed) || allLessons[0];
   const displayName = user.nickname || user.email.split('@')[0];
 
+  const cardSurface = isDark
+    ? 'bg-[#132113] border-[#243824]'
+    : 'bg-white border-[#E6E8DF]';
+  const subText = isDark ? 'text-[#9FB09F]' : 'text-[#5A655A]';
+
   return (
     <div className="space-y-7">
-      {/* Cabecera de Página (Mockup 03) */}
+      {/* Cabecera de Página */}
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+        <p
+          className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+            isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+          }`}
+        >
           MI INICIO
         </p>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
           Hola, {displayName}. Vamos a avanzar.
         </h1>
-        <p className="text-sm text-[#4B584B] mt-2">
+        <p className={`text-sm mt-2 ${isDark ? 'text-[#A5B6A5]' : 'text-[#4B584B]'}`}>
           Aprende algo nuevo y aplícalo a tu próximo presupuesto.
         </p>
       </div>
@@ -1264,21 +1525,31 @@ function HomeDashboardView({
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         {/* Columna Izquierda (8 cols) */}
         <div className="lg:col-span-8 space-y-5">
-          {/* Tarjeta Principal: TU SIGUIENTE PASO */}
-          <div className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+          {/* Tarjeta Principal con Imagen Hero Ilustrada: TU SIGUIENTE PASO */}
+          <div
+            className={`border rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6 ${cardSurface}`}
+          >
             <div className="flex-1 w-full">
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+                  isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+                }`}
+              >
                 TU SIGUIENTE PASO
               </p>
-              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#122612] leading-tight">
+              <h2 className="text-2xl sm:text-3xl font-extrabold leading-tight">
                 {nextLesson ? nextLesson.title : 'Un presupuesto que sí va contigo.'}
               </h2>
-              <p className="text-xs text-[#5A655A] mt-2 mb-4">
+              <p className={`text-xs mt-2 mb-4 ${subText}`}>
                 {paths[0]?.title || 'Módulo 1'} · Lección {Math.min(completedCount + 1, totalCount)} de{' '}
                 {totalCount} · {nextLesson?.duration_minutes || 2} minutos
               </p>
 
-              <PainterlyProgressBar percent={Math.max(25, progressPct)} variant="ocean" />
+              <PainterlyProgressBar
+                percent={Math.max(25, progressPct)}
+                variant="ocean"
+                isDark={isDark}
+              />
 
               <button
                 type="button"
@@ -1289,9 +1560,8 @@ function HomeDashboardView({
               </button>
             </div>
 
-            <div className="shrink-0">
-              <ParrotMascot className="w-32 h-36 sm:w-36 sm:h-40" pose="flying" />
-            </div>
+            {/* Ilustración Hero del Inicio (siempre visible, con fallback automático) */}
+            <HomeHeroArtwork isDark={isDark} />
           </div>
 
           {/* 2 Tarjetas Medianas: APRENDER y PLANIFICAR */}
@@ -1299,32 +1569,40 @@ function HomeDashboardView({
             <button
               type="button"
               onClick={() => onNavigate('learn')}
-              className="bg-white border border-[#E6E8DF] hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer"
+              className={`border hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer ${cardSurface}`}
             >
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-1.5">
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-1.5 ${
+                  isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+                }`}
+              >
                 APRENDER
               </p>
-              <h3 className="text-lg font-extrabold text-[#122612]">Explora tus rutas →</h3>
-              <p className="text-xs text-[#5A655A] mt-1">Ahorro, deuda y presupuesto.</p>
+              <h3 className="text-lg font-extrabold">Explora tus rutas →</h3>
+              <p className={`text-xs mt-1 ${subText}`}>Ahorro, deuda y presupuesto.</p>
             </button>
 
             <button
               type="button"
               onClick={() => onNavigate('budgets')}
-              className="bg-white border border-[#E6E8DF] hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer"
+              className={`border hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer ${cardSurface}`}
             >
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-1.5">
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-1.5 ${
+                  isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+                }`}
+              >
                 PLANIFICAR
               </p>
-              <h3 className="text-lg font-extrabold text-[#122612]">Organiza tus ingresos →</h3>
-              <p className="text-xs text-[#5A655A] mt-1">Crea tu primer plan mensual.</p>
+              <h3 className="text-lg font-extrabold">Organiza tus ingresos →</h3>
+              <p className={`text-xs mt-1 ${subText}`}>Crea tu primer plan mensual.</p>
             </button>
           </div>
 
           {/* Tarjeta Inferior: Tu semana de aprendizaje */}
-          <div className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-7">
-            <h3 className="text-lg font-extrabold text-[#122612]">Tu semana de aprendizaje</h3>
-            <p className="text-xs text-[#5A655A] mt-1 mb-4">
+          <div className={`border rounded-3xl p-6 sm:p-7 ${cardSurface}`}>
+            <h3 className="text-lg font-extrabold">Tu semana de aprendizaje</h3>
+            <p className={`text-xs mt-1 mb-4 ${subText}`}>
               Pequeños pasos que puedes completar hoy.
             </p>
 
@@ -1334,16 +1612,24 @@ function HomeDashboardView({
                   key={lesson.id}
                   type="button"
                   onClick={() => onOpenLesson(lesson.id)}
-                  className="w-full text-left p-4 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] bg-[#FAFBF8] flex items-center justify-between transition cursor-pointer"
+                  className={`w-full text-left p-4 rounded-2xl border hover:border-[#98E665] flex items-center justify-between transition cursor-pointer ${
+                    isDark
+                      ? 'bg-[#101C10] border-[#223522]'
+                      : 'bg-[#FAFBF8] border-[#ECEEE6]'
+                  }`}
                 >
                   <div>
-                    <p className="text-sm font-extrabold text-[#122612]">{lesson.title} →</p>
-                    <p className="text-xs text-[#5A655A] mt-0.5">
+                    <p className="text-sm font-extrabold">{lesson.title} →</p>
+                    <p className={`text-xs mt-0.5 ${subText}`}>
                       {lesson.duration_minutes || 2} minutos ·{' '}
                       {lesson.completed ? 'Ya aprendida' : 'Disponible ahora'}
                     </p>
                   </div>
-                  <span className="text-xs font-bold text-[#2F6B1E]">
+                  <span
+                    className={`text-xs font-bold ${
+                      isDark ? 'text-[#98E665]' : 'text-[#2F6B1E]'
+                    }`}
+                  >
                     +{lesson.xp_reward ?? 50} XP
                   </span>
                 </button>
@@ -1352,11 +1638,15 @@ function HomeDashboardView({
               <button
                 type="button"
                 onClick={() => onNavigate('budgets')}
-                className="w-full text-left p-4 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] bg-[#FAFBF8] flex items-center justify-between transition cursor-pointer"
+                className={`w-full text-left p-4 rounded-2xl border hover:border-[#98E665] flex items-center justify-between transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#101C10] border-[#223522]'
+                    : 'bg-[#FAFBF8] border-[#ECEEE6]'
+                }`}
               >
                 <div>
-                  <p className="text-sm font-extrabold text-[#122612]">Dale un plan a tu ingreso →</p>
-                  <p className="text-xs text-[#5A655A] mt-0.5">
+                  <p className="text-sm font-extrabold">Dale un plan a tu ingreso →</p>
+                  <p className={`text-xs mt-0.5 ${subText}`}>
                     3 minutos · Crea tu presupuesto mensual en COP
                   </p>
                 </div>
@@ -1369,46 +1659,60 @@ function HomeDashboardView({
         <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-5 shadow-xs">
           <LimePaintTexture className="absolute inset-0 w-full h-full" />
 
-          <div className="relative z-10 bg-white rounded-3xl p-6 space-y-5">
-            <h3 className="text-xl font-extrabold text-[#122612]">Tu recorrido</h3>
+          <div
+            className={`relative z-10 rounded-3xl p-6 space-y-5 ${
+              isDark
+                ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                : 'bg-white text-[#122612]'
+            }`}
+          >
+            <h3 className="text-xl font-extrabold">Tu recorrido</h3>
 
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="flex items-center justify-between">
-                <span className="text-[#5A655A]">Lecciones completadas</span>
-                <strong className="text-[#122612]">{completedCount}</strong>
+                <span className={subText}>Lecciones completadas</span>
+                <strong>{completedCount}</strong>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#5A655A]">Nivel y experiencia</span>
-                <strong className="text-[#122612]">
+                <span className={subText}>Nivel y experiencia</span>
+                <strong>
                   Nivel {gamification.level} · {gamification.xp} XP
                 </strong>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#5A655A]">Planes guardados</span>
-                <strong className="text-[#122612]">{budgetsCount}</strong>
+                <span className={subText}>Planes guardados</span>
+                <strong>{budgetsCount}</strong>
               </div>
               <div className="flex items-center justify-between">
-                <span className="text-[#5A655A]">Racha activa</span>
-                <strong className="text-[#122612]">{gamification.streak_days ?? 0} días</strong>
+                <span className={subText}>Racha activa</span>
+                <strong>{gamification.streak_days ?? 0} días</strong>
               </div>
             </div>
 
-            <p className="text-xs text-[#5A655A] leading-relaxed">
+            <p className={`text-xs leading-relaxed ${subText}`}>
               Cada paso cuenta. Sigue aprendiendo a tu ritmo.
             </p>
 
-            <div className="pt-2 border-t border-[#ECEEE6] space-y-2">
-              <p className="text-xs font-bold text-[#122612]">Avance de la ruta</p>
-              <p className="text-[11px] text-[#5A655A]">
+            <div
+              className={`pt-3 border-t space-y-2 ${
+                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
+              }`}
+            >
+              <p className="text-xs font-bold">Avance de la ruta</p>
+              <p className={`text-[11px] ${subText}`}>
                 {completedCount} de {totalCount} lecciones completadas · {progressPct}%
               </p>
-              <PainterlyProgressBar percent={progressPct} variant="lime" />
+              <PainterlyProgressBar percent={progressPct} variant="lime" isDark={isDark} />
             </div>
 
             <button
               type="button"
               onClick={() => onOpenDrawer('badges')}
-              className="w-full py-2.5 rounded-full border border-[#DCE0D5] hover:border-[#122612] text-xs font-extrabold text-[#122612] transition cursor-pointer"
+              className={`w-full py-2.5 rounded-full border text-xs font-extrabold transition cursor-pointer ${
+                isDark
+                  ? 'border-[#335033] hover:border-[#98E665] text-white'
+                  : 'border-[#DCE0D5] hover:border-[#122612] text-[#122612]'
+              }`}
             >
               Ver mis insignias y logros →
             </button>
@@ -1420,15 +1724,17 @@ function HomeDashboardView({
 }
 
 // ============================================================================
-// 3. EXPERIENCIA APRENDER: RUTAS -> LECCIÓN -> QUIZ (MOCKUPS 04, 05, 06)
+// 3. EXPERIENCIA APRENDER: RUTAS -> LECCIÓN -> QUIZ
 // ============================================================================
 
 function LearnExperienceView({
+  isDark,
   initialLessonId,
   onClearInitialLesson,
   onXpUpdated,
   notify,
 }: {
+  isDark: boolean;
   initialLessonId: string | null;
   onClearInitialLesson: () => void;
   onXpUpdated: () => void;
@@ -1445,6 +1751,11 @@ function LearnExperienceView({
   const [quizResult, setQuizResult] = useState<QuizAttemptResult | null>(null);
   const [loading, setLoading] = useState<boolean>(true);
   const [submitting, setSubmitting] = useState<boolean>(false);
+
+  const cardSurface = isDark
+    ? 'bg-[#132113] border-[#243824]'
+    : 'bg-white border-[#E6E8DF]';
+  const subText = isDark ? 'text-[#9FB09F]' : 'text-[#5A655A]';
 
   useEffect(() => {
     let cancelled = false;
@@ -1589,7 +1900,7 @@ function LearnExperienceView({
     }
   };
 
-  // --- SUBVISTA C: QUIZ (MOCKUP 06-quiz-escritorio) ---
+  // --- SUBVISTA C: QUIZ ---
   if (step === 'quiz' && quiz && lesson) {
     const question = quiz.questions[currentQIndex] || quiz.questions[0];
     const progressPercent = Math.round(((currentQIndex + 1) / quiz.questions.length) * 100);
@@ -1600,29 +1911,38 @@ function LearnExperienceView({
         <button
           type="button"
           onClick={() => setStep('lesson')}
-          className="text-xs font-bold text-[#122612] underline underline-offset-4 cursor-pointer"
+          className={`text-xs font-bold underline underline-offset-4 cursor-pointer ${
+            isDark ? 'text-[#98E665]' : 'text-[#122612]'
+          }`}
         >
           ← Volver a la lección
         </button>
 
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          <p
+            className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+              isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+            }`}
+          >
             PONLO EN PRÁCTICA
           </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
-            Ahora te toca a ti.
-          </h1>
-          <p className="text-sm text-[#4B584B] mt-1.5">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">Ahora te toca a ti.</h1>
+          <p className={`text-sm mt-1.5 ${subText}`}>
             Pregunta {currentQIndex + 1} de {quiz.questions.length} · {selectedPathTitle}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Tarjeta Izquierda: Pregunta y Opciones (Mockup 06) */}
-          <div className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-6">
-            <PainterlyProgressBar percent={progressPercent} variant="ocean" heightClass="h-2" />
+          {/* Tarjeta Izquierda: Pregunta y Opciones */}
+          <div className={`lg:col-span-8 border rounded-3xl p-6 sm:p-8 space-y-6 ${cardSurface}`}>
+            <PainterlyProgressBar
+              percent={progressPercent}
+              variant="ocean"
+              heightClass="h-2"
+              isDark={isDark}
+            />
 
-            <h2 className="text-xl sm:text-2xl font-extrabold text-[#122612] leading-snug">
+            <h2 className="text-xl sm:text-2xl font-extrabold leading-snug">
               {question.prompt || question.question_text}
             </h2>
 
@@ -1634,7 +1954,11 @@ function LearnExperienceView({
                     key={opt.id}
                     className={`flex items-center gap-3.5 p-4 rounded-2xl border transition cursor-pointer ${
                       selected
-                        ? 'bg-[#EEF9E6] border-[#7ED348]'
+                        ? isDark
+                          ? 'bg-[#1B3A1E] border-[#98E665]'
+                          : 'bg-[#EEF9E6] border-[#7ED348]'
+                        : isDark
+                        ? 'bg-[#101C10] border-[#223522] hover:border-[#4B754B]'
                         : 'bg-[#F6F7F2]/70 border-[#E6E8DF] hover:border-[#B6C2B6]'
                     }`}
                   >
@@ -1643,9 +1967,9 @@ function LearnExperienceView({
                       name={question.id}
                       checked={selected}
                       onChange={() => setAnswers((prev) => ({ ...prev, [question.id]: opt.id }))}
-                      className="w-4 h-4 accent-[#4D7C0F]"
+                      className="w-4 h-4 accent-[#65A30D]"
                     />
-                    <span className="text-sm font-bold text-[#122612]">{opt.text}</span>
+                    <span className="text-sm font-bold">{opt.text}</span>
                   </label>
                 );
               })}
@@ -1655,8 +1979,10 @@ function LearnExperienceView({
               <div
                 className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold border ${
                   fb.is_correct
-                    ? 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
-                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                    ? isDark
+                      ? 'bg-[#162B16] border-[#386638] text-[#B8F58E]'
+                      : 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
+                    : 'bg-rose-950/80 border-rose-700 text-rose-100'
                 }`}
               >
                 {fb.is_correct ? '✓ ¡Correcto! ' : '✕ Revisa este concepto: '}
@@ -1672,6 +1998,8 @@ function LearnExperienceView({
                 className={`px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                   answers[question.id]
                     ? 'bg-[#98E665] hover:bg-[#89dc52] text-[#122612]'
+                    : isDark
+                    ? 'bg-[#1E311E] text-[#6B7F6B] cursor-not-allowed'
                     : 'bg-[#DCE2D5] text-[#6B766B] cursor-not-allowed'
                 }`}
               >
@@ -1686,7 +2014,11 @@ function LearnExperienceView({
                 <button
                   type="button"
                   onClick={() => setStep('routes')}
-                  className="px-5 py-3 rounded-full border border-[#DCE0D5] text-xs font-extrabold text-[#122612] cursor-pointer"
+                  className={`px-5 py-3 rounded-full border text-xs font-extrabold cursor-pointer ${
+                    isDark
+                      ? 'border-[#335033] text-white hover:border-[#98E665]'
+                      : 'border-[#DCE0D5] text-[#122612]'
+                  }`}
                 >
                   Volver a mis rutas →
                 </button>
@@ -1694,12 +2026,18 @@ function LearnExperienceView({
             </div>
           </div>
 
-          {/* Tarjeta Derecha Azul Oceánica: Aprende con cada intento (Mockup 06) */}
+          {/* Tarjeta Derecha Azul Oceánica */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
             <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
-              <h3 className="text-xl font-extrabold text-[#122612]">Aprende con cada intento</h3>
-              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+            <div
+              className={`relative z-10 rounded-3xl p-6 shadow-xs ${
+                isDark
+                  ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                  : 'bg-white text-[#122612]'
+              }`}
+            >
+              <h3 className="text-xl font-extrabold">Aprende con cada intento</h3>
+              <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${subText}`}>
                 Una respuesta es una oportunidad para entender mejor el concepto.
               </p>
             </div>
@@ -1712,45 +2050,57 @@ function LearnExperienceView({
     );
   }
 
-  // --- SUBVISTA B: LECTURA DE MICROLECCIÓN (MOCKUP 05-lesson-escritorio) ---
+  // --- SUBVISTA B: LECTURA DE MICROLECCIÓN ---
   if (step === 'lesson' && lesson) {
     return (
       <div className="space-y-6">
         <button
           type="button"
           onClick={() => setStep('routes')}
-          className="text-xs font-bold text-[#122612] underline underline-offset-4 cursor-pointer"
+          className={`text-xs font-bold underline underline-offset-4 cursor-pointer ${
+            isDark ? 'text-[#98E665]' : 'text-[#122612]'
+          }`}
         >
           ← Volver a las rutas
         </button>
 
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          <p
+            className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+              isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+            }`}
+          >
             {selectedPathTitle.toUpperCase()} · LECCIÓN {lessonIndex}
           </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
-            {lesson.title}
-          </h1>
-          <p className="text-sm text-[#4B584B] mt-1.5">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">{lesson.title}</h1>
+          <p className={`text-sm mt-1.5 ${subText}`}>
             {lesson.summary || `Lectura de ${lesson.duration_minutes || 2} minutos`}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Tarjeta Izquierda: Contenido de la Microlección (Mockup 05) */}
-          <article className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-6">
-            <div className="text-sm sm:text-base text-[#273427] leading-relaxed whitespace-pre-line">
+          {/* Tarjeta Izquierda: Contenido de la Microlección */}
+          <article className={`lg:col-span-8 border rounded-3xl p-6 sm:p-8 space-y-6 ${cardSurface}`}>
+            <div
+              className={`text-sm sm:text-base leading-relaxed whitespace-pre-line ${
+                isDark ? 'text-[#D6E5D6]' : 'text-[#273427]'
+              }`}
+            >
               {lesson.content}
             </div>
 
-            {/* Tarjetas Visuales 50% / 30% / 20% como en el Mockup 05 */}
+            {/* Tarjetas Visuales 50% / 30% / 20% */}
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
                 <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
-                  <p className="text-2xl font-extrabold text-[#122612]">50%</p>
-                  <p className="text-xs font-extrabold text-[#122612] mt-1">Necesidades</p>
-                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                <div
+                  className={`relative z-10 rounded-2xl p-4 w-full ${
+                    isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
+                  }`}
+                >
+                  <p className="text-2xl font-extrabold">50%</p>
+                  <p className="text-xs font-extrabold mt-1">Necesidades</p>
+                  <p className={`text-[11px] mt-1 leading-snug ${subText}`}>
                     Vivienda, alimentación y transporte.
                   </p>
                 </div>
@@ -1758,10 +2108,14 @@ function LearnExperienceView({
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
                 <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
-                  <p className="text-2xl font-extrabold text-[#122612]">30%</p>
-                  <p className="text-xs font-extrabold text-[#122612] mt-1">Deseos</p>
-                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                <div
+                  className={`relative z-10 rounded-2xl p-4 w-full ${
+                    isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
+                  }`}
+                >
+                  <p className="text-2xl font-extrabold">30%</p>
+                  <p className="text-xs font-extrabold mt-1">Deseos</p>
+                  <p className={`text-[11px] mt-1 leading-snug ${subText}`}>
                     Planes, gustos y entretenimiento.
                   </p>
                 </div>
@@ -1769,17 +2123,21 @@ function LearnExperienceView({
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
                 <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
-                  <p className="text-2xl font-extrabold text-[#122612]">20%</p>
-                  <p className="text-xs font-extrabold text-[#122612] mt-1">Ahorro</p>
-                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                <div
+                  className={`relative z-10 rounded-2xl p-4 w-full ${
+                    isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
+                  }`}
+                >
+                  <p className="text-2xl font-extrabold">20%</p>
+                  <p className="text-xs font-extrabold mt-1">Ahorro</p>
+                  <p className={`text-[11px] mt-1 leading-snug ${subText}`}>
                     Metas y tranquilidad para el futuro.
                   </p>
                 </div>
               </div>
             </div>
 
-            <PainterlyProgressBar percent={100} variant="ocean" heightClass="h-2" />
+            <PainterlyProgressBar percent={100} variant="ocean" heightClass="h-2" isDark={isDark} />
 
             <button
               type="button"
@@ -1795,12 +2153,18 @@ function LearnExperienceView({
             </button>
           </article>
 
-          {/* Tarjeta Derecha Verde Lima: Un consejo a bordo (Mockup 05) */}
+          {/* Tarjeta Derecha Verde Lima: Un consejo a bordo */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
             <LimePaintTexture className="absolute inset-0 w-full h-full" />
-            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
-              <h3 className="text-xl font-extrabold text-[#122612]">Un consejo a bordo</h3>
-              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+            <div
+              className={`relative z-10 rounded-3xl p-6 shadow-xs ${
+                isDark
+                  ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                  : 'bg-white text-[#122612]'
+              }`}
+            >
+              <h3 className="text-xl font-extrabold">Un consejo a bordo</h3>
+              <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${subText}`}>
                 Tus gastos fijos ya forman parte de las necesidades. No los restes dos veces al
                 calcular tu mes en COP.
               </p>
@@ -1814,23 +2178,27 @@ function LearnExperienceView({
     );
   }
 
-  // --- SUBVISTA A: CATÁLOGO DE RUTAS (MOCKUP 04-routes-escritorio) ---
+  // --- SUBVISTA A: CATÁLOGO DE RUTAS ---
   return (
     <div className="space-y-7">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+        <p
+          className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+            isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+          }`}
+        >
           APRENDER
         </p>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
           Una ruta para cada paso.
         </h1>
-        <p className="text-sm text-[#4B584B] mt-2">
+        <p className={`text-sm mt-2 ${subText}`}>
           Elige un tema y descubre sus microlecciones.
         </p>
       </div>
 
       {loading ? (
-        <p className="text-sm text-[#5A655A]">Cargando rutas de aprendizaje...</p>
+        <p className={`text-sm ${subText}`}>Cargando rutas de aprendizaje...</p>
       ) : (
         <div className="space-y-6">
           {paths.map((path, pathIdx) => {
@@ -1847,10 +2215,10 @@ function LearnExperienceView({
             return (
               <section
                 key={path.id}
-                className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-5"
+                className={`border rounded-3xl p-6 sm:p-8 space-y-5 ${cardSurface}`}
               >
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#122612]">
+                  <h2 className="text-xl sm:text-2xl font-extrabold">
                     {pathNum} · {path.title}
                   </h2>
 
@@ -1860,19 +2228,28 @@ function LearnExperienceView({
                     ) : (
                       <OceanPaintTexture className="absolute inset-0 w-full h-full" />
                     )}
-                    <span className="relative z-10 bg-white/80 px-2 py-0.5 rounded-full">
+                    <span className="relative z-10 bg-white/85 px-2 py-0.5 rounded-full">
                       {pct >= 100 ? '✓ Completada' : '→ En progreso'}
                     </span>
                   </span>
                 </div>
 
-                <PainterlyProgressBar percent={Math.max(12, pct)} variant="ocean" heightClass="h-2.5" />
+                <PainterlyProgressBar
+                  percent={Math.max(12, pct)}
+                  variant="ocean"
+                  heightClass="h-2.5"
+                  isDark={isDark}
+                />
 
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
                   {allLessons.map((item, idx) => (
                     <div
                       key={item.id}
-                      className="border border-[#ECEEE6] rounded-2xl p-5 flex flex-col justify-between bg-[#FAFBF8]/70 hover:border-[#98E665] transition"
+                      className={`border rounded-2xl p-5 flex flex-col justify-between hover:border-[#98E665] transition ${
+                        isDark
+                          ? 'bg-[#101C10] border-[#223522]'
+                          : 'bg-[#FAFBF8]/70 border-[#ECEEE6]'
+                      }`}
                     >
                       <div>
                         <span className="relative inline-block overflow-hidden rounded-full px-3 py-1 text-[11px] font-extrabold text-[#122612] mb-3">
@@ -1881,13 +2258,13 @@ function LearnExperienceView({
                           ) : (
                             <OceanPaintTexture className="absolute inset-0 w-full h-full" />
                           )}
-                          <span className="relative z-10 bg-white/85 px-2 py-0.5 rounded-full">
+                          <span className="relative z-10 bg-white/90 px-2 py-0.5 rounded-full">
                             {item.completed ? '✓ Completada' : '○ Pendiente'}
                           </span>
                         </span>
 
-                        <h3 className="text-base font-extrabold text-[#122612]">{item.title}</h3>
-                        <p className="text-xs text-[#5A655A] mt-1">
+                        <h3 className="text-base font-extrabold">{item.title}</h3>
+                        <p className={`text-xs mt-1 ${subText}`}>
                           {item.duration_minutes || 2} minutos ·{' '}
                           {item.completed ? 'Completada' : `+${item.xp_reward ?? 50} XP`}
                         </p>
@@ -1896,7 +2273,9 @@ function LearnExperienceView({
                       <button
                         type="button"
                         onClick={() => openLesson(item.id, path.title, idx + 1)}
-                        className="mt-5 text-left text-xs font-extrabold text-[#122612] underline underline-offset-4 cursor-pointer"
+                        className={`mt-5 text-left text-xs font-extrabold underline underline-offset-4 cursor-pointer ${
+                          isDark ? 'text-[#98E665]' : 'text-[#122612]'
+                        }`}
                       >
                         Abrir microlección →
                       </button>
@@ -1913,12 +2292,14 @@ function LearnExperienceView({
 }
 
 // ============================================================================
-// 4. MI PRESUPUESTO EN COP + ANÁLISIS IA (MOCKUPS 07-budget Y 08-result)
+// 4. MI PRESUPUESTO EN COP + ANÁLISIS IA
 // ============================================================================
 
 function BudgetExperienceView({
+  isDark,
   notify,
 }: {
+  isDark: boolean;
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
   const now = new Date();
@@ -1926,7 +2307,6 @@ function BudgetExperienceView({
   const [rules, setRules] = useState<DistributionRule[]>([]);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
 
-  // Campos inspirados directamente en Mockup 07-budget-escritorio
   const [incomeCop, setIncomeCop] = useState<number>(2000000);
   const [rentCop, setRentCop] = useState<number>(500000);
   const [transportCop, setTransportCop] = useState<number>(150000);
@@ -1939,6 +2319,14 @@ function BudgetExperienceView({
   const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
+
+  const cardSurface = isDark
+    ? 'bg-[#132113] border-[#243824]'
+    : 'bg-white border-[#E6E8DF]';
+  const subText = isDark ? 'text-[#9FB09F]' : 'text-[#5A655A]';
+  const inputClass = isDark
+    ? 'w-full px-4 py-3 rounded-2xl border border-[#2A3F2A] bg-[#101C10] text-white text-sm focus:outline-none focus:border-[#98E665]'
+    : 'w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-[#122612] text-sm focus:outline-none focus:border-[#65A30D]';
 
   useEffect(() => {
     let cancelled = false;
@@ -1978,7 +2366,8 @@ function BudgetExperienceView({
     );
   }, [rules, ruleId]);
 
-  const fixedNeedsTotal = (Number(rentCop) || 0) + (Number(transportCop) || 0) + (Number(utilitiesCop) || 0);
+  const fixedNeedsTotal =
+    (Number(rentCop) || 0) + (Number(transportCop) || 0) + (Number(utilitiesCop) || 0);
   const needsTarget = Math.round((incomeCop * activeRule.needs_pct) / 100);
   const wantsTarget = Math.round((incomeCop * activeRule.wants_pct) / 100);
   const savingsTarget = Math.round((incomeCop * activeRule.savings_pct) / 100);
@@ -2083,32 +2472,38 @@ function BudgetExperienceView({
     }
   };
 
-  // --- PANTALLA RESULTADO (MOCKUP 08-result-escritorio) ---
+  // --- PANTALLA RESULTADO ---
   if (viewStep === 'result') {
-    const needsFillPct = needsTarget > 0 ? Math.min(100, Math.round((fixedNeedsTotal / needsTarget) * 100)) : 0;
-    const wantsFillPct = wantsTarget > 0 ? Math.min(100, Math.round((wantsCop / wantsTarget) * 100)) : 0;
-    const savingsFillPct = savingsTarget > 0 ? Math.min(100, Math.round((savingsGoalCop / savingsTarget) * 100)) : 0;
+    const needsFillPct =
+      needsTarget > 0 ? Math.min(100, Math.round((fixedNeedsTotal / needsTarget) * 100)) : 0;
+    const wantsFillPct =
+      wantsTarget > 0 ? Math.min(100, Math.round((wantsCop / wantsTarget) * 100)) : 0;
+    const savingsFillPct =
+      savingsTarget > 0 ? Math.min(100, Math.round((savingsGoalCop / savingsTarget) * 100)) : 0;
     const coversFixed = fixedNeedsTotal <= needsTarget;
 
     return (
       <div className="space-y-7">
         <div>
-          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          <p
+            className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+              isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+            }`}
+          >
             MI PRESUPUESTO
           </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
             Así se distribuye tu mes.
           </h1>
-          <p className="text-sm text-[#4B584B] mt-2">
+          <p className={`text-sm mt-2 ${subText}`}>
             Ingreso mensual: {formatCOP(incomeCop)} · Regla {activeRule.needs_pct} /{' '}
             {activeRule.wants_pct} / {activeRule.savings_pct}
           </p>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Tarjeta Izquierda: Dona 100% + Desglose (Mockup 08) */}
-          <div className="lg:col-span-5 bg-white border border-[#E6E8DF] rounded-3xl p-7 space-y-6">
-            {/* Gráfico de Dona con Segmentos Pictóricos */}
+          {/* Tarjeta Izquierda: Dona 100% + Desglose */}
+          <div className={`lg:col-span-5 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
             <div className="relative w-52 h-52 mx-auto flex items-center justify-center">
               <div
                 className="w-full h-full rounded-full"
@@ -2118,23 +2513,27 @@ function BudgetExperienceView({
                   }%, #A3E635 ${activeRule.needs_pct + activeRule.wants_pct}% 100%)`,
                 }}
               />
-              <div className="w-32 h-32 rounded-full bg-white flex flex-col items-center justify-center shadow-inner">
-                <span className="text-3xl font-extrabold text-[#122612]">100%</span>
-                <span className="text-[11px] text-[#5A655A]">de tu ingreso</span>
+              <div
+                className={`w-32 h-32 rounded-full flex flex-col items-center justify-center shadow-inner ${
+                  isDark ? 'bg-[#132113]' : 'bg-white'
+                }`}
+              >
+                <span className="text-3xl font-extrabold">100%</span>
+                <span className={`text-[11px] ${subText}`}>de tu ingreso</span>
               </div>
-              <span className="absolute top-3 left-6 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+              <span className="absolute top-3 left-6 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
                 {activeRule.wants_pct}%
               </span>
-              <span className="absolute top-5 right-3 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+              <span className="absolute top-5 right-3 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
                 {activeRule.savings_pct}%
               </span>
-              <span className="absolute bottom-2 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+              <span className="absolute bottom-2 bg-white text-[#122612] px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
                 {activeRule.needs_pct}%
               </span>
             </div>
 
             <div>
-              <h2 className="text-xl font-extrabold text-[#122612] leading-tight">
+              <h2 className="text-xl font-extrabold leading-tight">
                 Tu dinero,
                 <br />
                 con un propósito.
@@ -2164,43 +2563,55 @@ function BudgetExperienceView({
 
             <div className="flex items-center gap-3 pt-2">
               <ParrotMascot className="w-20 h-20 shrink-0" pose="flying" />
-              <p className="text-xs text-[#5A655A] font-medium">Tu plan ya tiene un rumbo.</p>
+              <p className={`text-xs font-medium ${subText}`}>Tu plan ya tiene un rumbo.</p>
             </div>
           </div>
 
-          {/* Tarjeta Derecha: Un vistazo a cada categoría (Mockup 08) */}
-          <div className="lg:col-span-7 bg-white border border-[#E6E8DF] rounded-3xl p-7 space-y-6">
-            <h2 className="text-xl font-extrabold text-[#122612]">Un vistazo a cada categoría</h2>
+          {/* Tarjeta Derecha: Un vistazo a cada categoría */}
+          <div className={`lg:col-span-7 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
+            <h2 className="text-xl font-extrabold">Un vistazo a cada categoría</h2>
 
             {/* Categoría 1: Necesidades */}
-            <div className="space-y-2 pb-4 border-b border-[#ECEEE6]">
+            <div
+              className={`space-y-2 pb-4 border-b ${
+                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
+              }`}
+            >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold text-[#122612]">
+                <span className="text-sm font-extrabold">
                   Necesidades · {activeRule.needs_pct}%
                 </span>
-                <span className="text-lg font-extrabold text-[#122612]">
-                  {formatCOP(needsTarget)}
-                </span>
+                <span className="text-lg font-extrabold">{formatCOP(needsTarget)}</span>
               </div>
-              <PainterlyProgressBar percent={needsFillPct} variant="lime" heightClass="h-2.5" />
-              <p className="text-xs text-[#5A655A]">
+              <PainterlyProgressBar
+                percent={needsFillPct}
+                variant="lime"
+                heightClass="h-2.5"
+                isDark={isDark}
+              />
+              <p className={`text-xs ${subText}`}>
                 Gastos fijos {formatCOP(fixedNeedsTotal)} · Disponible{' '}
                 {formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}
               </p>
             </div>
 
             {/* Categoría 2: Deseos */}
-            <div className="space-y-2 pb-4 border-b border-[#ECEEE6]">
+            <div
+              className={`space-y-2 pb-4 border-b ${
+                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
+              }`}
+            >
               <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold text-[#122612]">
-                  Deseos · {activeRule.wants_pct}%
-                </span>
-                <span className="text-lg font-extrabold text-[#122612]">
-                  {formatCOP(wantsTarget)}
-                </span>
+                <span className="text-sm font-extrabold">Deseos · {activeRule.wants_pct}%</span>
+                <span className="text-lg font-extrabold">{formatCOP(wantsTarget)}</span>
               </div>
-              <PainterlyProgressBar percent={wantsFillPct} variant="ocean" heightClass="h-2.5" />
-              <p className="text-xs text-[#5A655A]">
+              <PainterlyProgressBar
+                percent={wantsFillPct}
+                variant="ocean"
+                heightClass="h-2.5"
+                isDark={isDark}
+              />
+              <p className={`text-xs ${subText}`}>
                 Gastos registrados {formatCOP(wantsCop)} · Disponible{' '}
                 {formatCOP(Math.max(0, wantsTarget - wantsCop))}
               </p>
@@ -2209,24 +2620,31 @@ function BudgetExperienceView({
             {/* Categoría 3: Ahorro */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold text-[#122612]">
-                  Ahorro · {activeRule.savings_pct}%
-                </span>
-                <span className="text-lg font-extrabold text-[#122612]">
-                  {formatCOP(savingsTarget)}
-                </span>
+                <span className="text-sm font-extrabold">Ahorro · {activeRule.savings_pct}%</span>
+                <span className="text-lg font-extrabold">{formatCOP(savingsTarget)}</span>
               </div>
-              <PainterlyProgressBar percent={savingsFillPct} variant="lime" heightClass="h-2.5" />
-              <p className="text-xs text-[#5A655A]">
+              <PainterlyProgressBar
+                percent={savingsFillPct}
+                variant="lime"
+                heightClass="h-2.5"
+                isDark={isDark}
+              />
+              <p className={`text-xs ${subText}`}>
                 Meta {formatCOP(savingsGoalCop)} ·{' '}
-                {savingsGoalCop >= savingsTarget ? 'Meta alcanzada' : 'Por debajo de la meta sugerida'}
+                {savingsGoalCop >= savingsTarget
+                  ? 'Meta alcanzada'
+                  : 'Por debajo de la meta sugerida'}
               </p>
             </div>
 
-            {/* Banner Pictórico de Validación (Mockup 08) */}
+            {/* Banner Pictórico de Validación */}
             <div className="relative rounded-2xl overflow-hidden p-3">
               <LimePaintTexture className="absolute inset-0 w-full h-full" />
-              <div className="relative z-10 bg-white rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-[#122612]">
+              <div
+                className={`relative z-10 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold ${
+                  isDark ? 'bg-[#122012]/95 text-[#F3F6F1]' : 'bg-white text-[#122612]'
+                }`}
+              >
                 {coversFixed
                   ? '✓ Tu plan cubre los gastos fijos registrados.'
                   : `⚠ Tus gastos fijos superan el tope de Necesidades por ${formatCOP(
@@ -2249,7 +2667,11 @@ function BudgetExperienceView({
               <button
                 type="button"
                 onClick={() => setViewStep('form')}
-                className="px-6 py-3 rounded-full border border-[#DCE0D5] hover:border-[#122612] text-xs sm:text-sm font-extrabold text-[#122612] transition cursor-pointer"
+                className={`px-6 py-3 rounded-full border text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                  isDark
+                    ? 'border-[#335033] hover:border-[#98E665] text-white'
+                    : 'border-[#DCE0D5] hover:border-[#122612] text-[#122612]'
+                }`}
               >
                 Modificar datos
               </button>
@@ -2258,7 +2680,11 @@ function BudgetExperienceView({
                 type="button"
                 disabled={aiLoading}
                 onClick={handleAnalyzeWithAi}
-                className="px-5 py-3 rounded-full bg-[#122612] hover:bg-[#1e3d1e] text-white text-xs sm:text-sm font-extrabold transition cursor-pointer"
+                className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                  isDark
+                    ? 'bg-[#1E3B1E] hover:bg-[#274d27] text-[#98E665] border border-[#386638]'
+                    : 'bg-[#122612] hover:bg-[#1e3d1e] text-white'
+                }`}
               >
                 {aiLoading ? 'Analizando con IA...' : 'Explicar con IA ✨'}
               </button>
@@ -2266,7 +2692,7 @@ function BudgetExperienceView({
 
             {/* Resultado de Explicación IA (HU 5.2) */}
             {aiExplanation && (
-              <div className="p-5 rounded-2xl bg-[#122612] text-[#F3F6F1] space-y-3 text-xs">
+              <div className="p-5 rounded-2xl bg-[#101C10] border border-[#2C462C] text-[#F3F6F1] space-y-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold uppercase tracking-wider text-[#98E665]">
                     Análisis Financiero IA ({aiExplanation.source})
@@ -2295,86 +2721,82 @@ function BudgetExperienceView({
     );
   }
 
-  // --- PANTALLA FORMULARIO (MOCKUP 07-budget-escritorio) ---
+  // --- PANTALLA FORMULARIO ---
   return (
     <div className="space-y-7">
       <div>
-        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+        <p
+          className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
+            isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+          }`}
+        >
           MI PRESUPUESTO
         </p>
-        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+        <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
           Tu ingreso, con un plan.
         </h1>
-        <p className="text-sm text-[#4B584B] mt-2">
+        <p className={`text-sm mt-2 ${subText}`}>
           Ingresa tus datos y elige cómo distribuirlos. Todos los valores están en pesos
           colombianos.
         </p>
       </div>
 
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-        {/* Tarjeta Izquierda: Formulario COP (Mockup 07) */}
-        <div className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-5">
+        {/* Tarjeta Izquierda: Formulario COP */}
+        <div className={`lg:col-span-8 border rounded-3xl p-6 sm:p-8 space-y-5 ${cardSurface}`}>
           <div>
-            <label className="block text-xs font-bold text-[#122612] mb-1.5">
-              Ingreso neto mensual
-            </label>
+            <label className="block text-xs font-bold mb-1.5">Ingreso neto mensual</label>
             <input
               type="number"
               min={1}
               step={10000}
               value={incomeCop}
               onChange={(e) => setIncomeCop(Number(e.target.value))}
-              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm font-semibold focus:outline-none focus:border-[#65A30D]"
+              className={`${inputClass} font-semibold`}
             />
           </div>
 
-          <h2 className="text-lg font-extrabold text-[#122612] pt-1">Gastos fijos mensuales</h2>
+          <h2 className="text-lg font-extrabold pt-1">Gastos fijos mensuales</h2>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                Arriendo · Necesidades
-              </label>
+              <label className="block text-xs font-bold mb-1.5">Arriendo · Necesidades</label>
               <input
                 type="number"
                 min={0}
                 step={10000}
                 value={rentCop}
                 onChange={(e) => setRentCop(Number(e.target.value))}
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                Transporte · Necesidades
-              </label>
+              <label className="block text-xs font-bold mb-1.5">Transporte · Necesidades</label>
               <input
                 type="number"
                 min={0}
                 step={10000}
                 value={transportCop}
                 onChange={(e) => setTransportCop(Number(e.target.value))}
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
             <div>
-              <label className="block text-xs font-bold text-[#122612] mb-1.5">
-                Servicios · Necesidades
-              </label>
+              <label className="block text-xs font-bold mb-1.5">Servicios · Necesidades</label>
               <input
                 type="number"
                 min={0}
                 step={10000}
                 value={utilitiesCop}
                 onChange={(e) => setUtilitiesCop(Number(e.target.value))}
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                className={inputClass}
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-[#122612] mb-1.5">
+              <label className="block text-xs font-bold mb-1.5">
                 Deseos / Entretenimiento (opcional)
               </label>
               <input
@@ -2383,37 +2805,31 @@ function BudgetExperienceView({
                 step={10000}
                 value={wantsCop}
                 onChange={(e) => setWantsCop(Number(e.target.value))}
-                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                className={inputClass}
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#122612] mb-1.5">
-              Meta de ahorro (opcional)
-            </label>
+            <label className="block text-xs font-bold mb-1.5">Meta de ahorro (opcional)</label>
             <input
               type="number"
               min={0}
               step={10000}
               value={savingsGoalCop}
               onChange={(e) => setSavingsGoalCop(Number(e.target.value))}
-              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+              className={inputClass}
             />
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-[#122612] mb-1.5">
-              Regla de distribución
-            </label>
+            <label className="block text-xs font-bold mb-1.5">Regla de distribución</label>
             <select
               value={ruleId}
               onChange={(e) => setRuleId(e.target.value)}
-              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm font-semibold"
+              className={`${inputClass} font-semibold`}
             >
-              {rules.length === 0 && (
-                <option value="default">50 / 30 / 20</option>
-              )}
+              {rules.length === 0 && <option value="default">50 / 30 / 20</option>}
               {rules.map((r) => (
                 <option key={r.id} value={r.id}>
                   {r.needs_pct} / {r.wants_pct} / {r.savings_pct} — {r.name}
@@ -2422,7 +2838,7 @@ function BudgetExperienceView({
             </select>
           </div>
 
-          {/* Banner Pictórico Amarillo-Verde (Mockup 07) */}
+          {/* Banner Pictórico Amarillo-Verde */}
           <div className="relative rounded-2xl overflow-hidden p-4">
             <LimePaintTexture className="absolute inset-0 w-full h-full" />
             <div className="relative z-10">
@@ -2445,13 +2861,19 @@ function BudgetExperienceView({
           </button>
         </div>
 
-        {/* Tarjeta Derecha Azul Oceánica: Tu mapa financiero (Mockup 07) */}
+        {/* Tarjeta Derecha Azul Oceánica */}
         <div className="lg:col-span-4 space-y-5">
           <div className="relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
             <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
-              <h3 className="text-xl font-extrabold text-[#122612]">Tu mapa financiero</h3>
-              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+            <div
+              className={`relative z-10 rounded-3xl p-6 shadow-xs ${
+                isDark
+                  ? 'bg-[#122012]/95 text-[#F3F6F1] border border-[#284228]'
+                  : 'bg-white text-[#122612]'
+              }`}
+            >
+              <h3 className="text-xl font-extrabold">Tu mapa financiero</h3>
+              <p className={`text-xs sm:text-sm mt-2 leading-relaxed ${subText}`}>
                 Crear un presupuesto es decidir qué quieres que haga tu dinero.
               </p>
             </div>
@@ -2460,10 +2882,10 @@ function BudgetExperienceView({
             </div>
           </div>
 
-          {/* Historial de planes guardados (HU 2.3) */}
+          {/* Historial de planes guardados */}
           {budgets.length > 0 && (
-            <div className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-2.5">
-              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#5A655A]">
+            <div className={`border rounded-3xl p-5 space-y-2.5 ${cardSurface}`}>
+              <h4 className={`text-xs font-extrabold uppercase tracking-wider ${subText}`}>
                 Planes guardados ({budgets.length})
               </h4>
               {budgets.map((b) => (
@@ -2475,12 +2897,20 @@ function BudgetExperienceView({
                     setSavedBudget(b);
                     setViewStep('result');
                   }}
-                  className="w-full text-left p-3 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] text-xs flex items-center justify-between cursor-pointer"
+                  className={`w-full text-left p-3 rounded-2xl border hover:border-[#98E665] text-xs flex items-center justify-between cursor-pointer ${
+                    isDark
+                      ? 'bg-[#101C10] border-[#223522]'
+                      : 'bg-white border-[#ECEEE6]'
+                  }`}
                 >
                   <span className="font-bold">
                     Mes {b.month < 10 ? `0${b.month}` : b.month}/{b.year}
                   </span>
-                  <span className="font-extrabold text-[#2F6B1E]">
+                  <span
+                    className={`font-extrabold ${
+                      isDark ? 'text-[#98E665]' : 'text-[#2F6B1E]'
+                    }`}
+                  >
                     {formatCOP(b.monthly_income_cop)} →
                   </span>
                 </button>
@@ -2494,13 +2924,15 @@ function BudgetExperienceView({
 }
 
 // ============================================================================
-// 5. SIMULACIÓN FINANCIERA EN MODO OSCURO (MOCKUP 09-simulation-escritorio)
+// 5. SIMULACIÓN FINANCIERA DE 30 DÍAS
 // ============================================================================
 
 function SimulatorDarkView({
+  isDark,
   onRewardsEarned,
   notify,
 }: {
+  isDark: boolean;
   onRewardsEarned: () => void;
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
@@ -2597,7 +3029,8 @@ function SimulatorDarkView({
   const currentDebt = simulation?.debt_cop ?? 0;
   const wellbeing = simulation?.wellbeing_score ?? 70;
   const estimatedExpenses = Math.max(0, baseIncome - currentBalance);
-  const expenseRatio = baseIncome > 0 ? Math.min(100, Math.round((estimatedExpenses / baseIncome) * 100)) : 0;
+  const expenseRatio =
+    baseIncome > 0 ? Math.min(100, Math.round((estimatedExpenses / baseIncome) * 100)) : 0;
 
   const fallbackOptions: SimulationChoiceOption[] = [
     {
@@ -2625,15 +3058,23 @@ function SimulatorDarkView({
       ? simulation.daily_event.options
       : fallbackOptions;
 
+  const panelBg = isDark
+    ? 'bg-[#132113] border-[#243824]'
+    : 'bg-white border-[#E6E8DF]';
+  const metricRowBg = isDark
+    ? 'bg-[#101C10] border-[#223522]'
+    : 'bg-[#FAFBF8] border-[#ECEEE6]';
+  const subText = isDark ? 'text-[#8FA18F]' : 'text-[#5A655A]';
+
   return (
     <div className="space-y-6">
-      {/* Cabecera Oscura (Mockup 09-simulation-escritorio) */}
+      {/* Cabecera */}
       <div className="flex flex-wrap items-end justify-between gap-4">
         <div>
-          <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+          <h1 className="text-3xl sm:text-5xl font-extrabold tracking-tight">
             {activeScenario?.title || 'Un mes, tres imprevistos.'}
           </h1>
-          <p className="text-sm text-[#A5B6A5] mt-2">
+          <p className={`text-sm mt-2 ${isDark ? 'text-[#A5B6A5]' : 'text-[#4B584B]'}`}>
             Decide de dónde sale el dinero y mira cómo cambia tu mes. Montos en pesos colombianos.
           </p>
         </div>
@@ -2645,7 +3086,11 @@ function SimulatorDarkView({
               setSelectedScenarioId(e.target.value);
               startScenario(e.target.value);
             }}
-            className="px-4 py-2 rounded-full bg-[#152415] border border-[#2A3F2A] text-xs font-bold text-white"
+            className={`px-4 py-2 rounded-full border text-xs font-bold ${
+              isDark
+                ? 'bg-[#152415] border-[#2A3F2A] text-white'
+                : 'bg-white border-[#DCE0D5] text-[#122612]'
+            }`}
           >
             {scenarios.map((sc) => (
               <option key={sc.id} value={sc.id}>
@@ -2656,25 +3101,31 @@ function SimulatorDarkView({
         )}
       </div>
 
-      {/* Grilla 4 / 8 Columnas (Mockup 09) */}
+      {/* Grilla 4 / 8 Columnas */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
-        {/* Panel Izquierdo Oscuro: "Tu mes" (5 indicadores) */}
-        <div className="lg:col-span-4 bg-[#132113] border border-[#243824] rounded-3xl p-5 flex flex-col justify-between space-y-3.5">
+        {/* Panel Izquierdo: "Tu mes" (5 indicadores) */}
+        <div className={`lg:col-span-4 border rounded-3xl p-5 flex flex-col justify-between space-y-3.5 ${panelBg}`}>
           <div className="flex items-center justify-between">
             <div>
-              <h2 className="text-lg font-extrabold text-white">Tu mes</h2>
-              <p className="text-xs text-[#8FA18F]">Así vas en este momento.</p>
+              <h2 className="text-lg font-extrabold">Tu mes</h2>
+              <p className={`text-xs ${subText}`}>Así vas en este momento.</p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-[#1E311E] border border-[#2F492F] text-[11px] font-bold text-[#D6E5D6]">
+            <span
+              className={`px-3 py-1 rounded-full border text-[11px] font-bold ${
+                isDark
+                  ? 'bg-[#1E311E] border-[#2F492F] text-[#D6E5D6]'
+                  : 'bg-[#F6F7F2] border-[#DCE0D5] text-[#122612]'
+              }`}
+            >
               Día {Math.min(simulation?.current_day || 1, 30)} · de 30
             </span>
           </div>
 
-          {/* 1. Ingresos / Liquidez */}
-          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+          {/* 1. Liquidez */}
+          <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${metricRowBg}`}>
             <div>
-              <p className="text-sm font-extrabold text-white">Liquidez</p>
-              <p className="text-[11px] text-[#8FA18F]">Lo que tienes disponible</p>
+              <p className="text-sm font-extrabold">Liquidez</p>
+              <p className={`text-[11px] ${subText}`}>Lo que tienes disponible</p>
             </div>
             <span className="px-3 py-1 rounded-full bg-[#1B3A1E] text-[#86EFAC] text-xs font-extrabold">
               +{formatCOP(currentBalance)}
@@ -2682,74 +3133,88 @@ function SimulatorDarkView({
           </div>
 
           {/* 2. Gastos */}
-          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] space-y-2">
+          <div className={`p-3.5 rounded-2xl border space-y-2 ${metricRowBg}`}>
             <div className="flex items-center justify-between">
               <div>
-                <p className="text-sm font-extrabold text-white">Gastos</p>
-                <p className="text-[11px] text-[#8FA18F]">Lo que has usado este mes</p>
+                <p className="text-sm font-extrabold">Gastos</p>
+                <p className={`text-[11px] ${subText}`}>Lo que has usado este mes</p>
               </div>
               <span className="px-3 py-1 rounded-full bg-[#162C46] text-[#93C5FD] text-xs font-extrabold">
                 -{formatCOP(estimatedExpenses)}
               </span>
             </div>
-            <PainterlyProgressBar percent={expenseRatio} variant="ocean" heightClass="h-2" darkTrack />
-            <div className="flex justify-between text-[10px] text-[#8FA18F]">
+            <PainterlyProgressBar
+              percent={expenseRatio}
+              variant="ocean"
+              heightClass="h-2"
+              isDark={isDark}
+            />
+            <div className={`flex justify-between text-[10px] ${subText}`}>
               <span>{expenseRatio}%</span>
               <span>de tu base inicial</span>
             </div>
           </div>
 
           {/* 3. Ahorros */}
-          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+          <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${metricRowBg}`}>
             <div>
-              <p className="text-sm font-extrabold text-white">Ahorros</p>
-              <p className="text-[11px] text-[#8FA18F]">Tu fondo guardado</p>
+              <p className="text-sm font-extrabold">Ahorros</p>
+              <p className={`text-[11px] ${subText}`}>Tu fondo guardado</p>
             </div>
-            <span className="px-3 py-1 rounded-full bg-[#1E2E1E] text-white text-xs font-extrabold">
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-extrabold ${
+                isDark ? 'bg-[#1E2E1E] text-white' : 'bg-[#EEF9E6] text-[#122612]'
+              }`}
+            >
               {formatCOP(currentSavings)}
             </span>
           </div>
 
-          {/* 4. Deuda / Inversión */}
-          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+          {/* 4. Deuda vigente */}
+          <div className={`p-3.5 rounded-2xl border flex items-center justify-between ${metricRowBg}`}>
             <div>
-              <p className="text-sm font-extrabold text-white">Deuda vigente</p>
-              <p className="text-[11px] text-[#8FA18F]">Compromisos acumulados</p>
+              <p className="text-sm font-extrabold">Deuda vigente</p>
+              <p className={`text-[11px] ${subText}`}>Compromisos acumulados</p>
             </div>
             <span className="px-3 py-1 rounded-full bg-[#98E665] text-[#122612] text-xs font-extrabold">
               {formatCOP(currentDebt)}
             </span>
           </div>
 
-          {/* 5. Diversión / Bienestar */}
-          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] space-y-2">
+          {/* 5. Bienestar */}
+          <div className={`p-3.5 rounded-2xl border space-y-2 ${metricRowBg}`}>
             <div>
-              <p className="text-sm font-extrabold text-white">Bienestar</p>
-              <p className="text-[11px] text-[#8FA18F]">Qué tan bien la estás pasando</p>
+              <p className="text-sm font-extrabold">Bienestar</p>
+              <p className={`text-[11px] ${subText}`}>Qué tan bien la estás pasando</p>
             </div>
-            <PainterlyProgressBar percent={wellbeing} variant="lime" heightClass="h-2" darkTrack />
-            <div className="flex justify-between text-[10px] text-[#8FA18F]">
+            <PainterlyProgressBar
+              percent={wellbeing}
+              variant="lime"
+              heightClass="h-2"
+              isDark={isDark}
+            />
+            <div className={`flex justify-between text-[10px] ${subText}`}>
               <span>Bajo</span>
               <span>{wellbeing}%</span>
             </div>
           </div>
 
           <div className="pt-1 flex items-center justify-between text-xs font-extrabold">
-            <span className="text-[#A5B6A5]">Te queda del mes</span>
-            <span className="text-white">+{formatCOP(currentBalance)}</span>
+            <span className={subText}>Te queda del mes</span>
+            <span>+{formatCOP(currentBalance)}</span>
           </div>
         </div>
 
-        {/* Panel Derecho: Marco con Textura Azul Oceánica + Evento + Opciones A, B, C (Mockup 09) */}
+        {/* Panel Derecho: Marco con Textura Azul Oceánica + Evento + Opciones */}
         <div className="lg:col-span-8 relative rounded-3xl overflow-hidden p-5 sm:p-6 flex flex-col justify-between">
           <OceanPaintTexture className="absolute inset-0 w-full h-full" />
 
           {summary ? (
-            <div className="relative z-10 bg-[#101C10]/95 border border-[#284228] rounded-3xl p-7 my-auto space-y-4">
+            <div className="relative z-10 bg-[#101C10]/95 border border-[#284228] rounded-3xl p-7 my-auto space-y-4 text-white">
               <p className="text-xs font-extrabold uppercase tracking-wider text-[#98E665]">
                 Resumen Final de los 30 Días (HU 4.3)
               </p>
-              <h3 className="text-3xl font-extrabold text-white">
+              <h3 className="text-3xl font-extrabold">
                 Puntaje Financiero: {summary.score} / 100
               </h3>
               <p className="text-sm text-[#D6E5D6] leading-relaxed">{summary.diagnosis}</p>
@@ -2772,8 +3237,8 @@ function SimulatorDarkView({
               <div className="flex flex-col sm:flex-row items-center gap-4">
                 <ParrotMascot className="w-28 h-32 shrink-0" pose="flying" />
 
-                <div className="flex-1 bg-[#122012]/95 border border-[#284228] rounded-3xl p-5 sm:p-6">
-                  <h3 className="text-xl sm:text-2xl font-extrabold text-white">
+                <div className="flex-1 bg-[#122012]/95 border border-[#284228] rounded-3xl p-5 sm:p-6 text-white">
+                  <h3 className="text-xl sm:text-2xl font-extrabold">
                     {simulation?.daily_event?.title ||
                       `Situación financiera — Día ${simulation?.current_day || 1}`}
                   </h3>
@@ -2788,7 +3253,7 @@ function SimulatorDarkView({
               </div>
 
               {/* Caja Oscura con Opciones A, B, C */}
-              <div className="bg-[#122012]/95 border border-[#284228] rounded-3xl p-4 sm:p-5 space-y-3">
+              <div className="bg-[#122012]/95 border border-[#284228] rounded-3xl p-4 sm:p-5 space-y-3 text-white">
                 {options.map((opt, idx) => {
                   const letter = ['A', 'B', 'C', 'D'][idx] || 'A';
                   const choiceCode = opt.choice || opt.code || opt.id || `OPTION_${idx + 1}`;
@@ -2863,10 +3328,11 @@ function SimulatorDarkView({
 }
 
 // ============================================================================
-// 6. PANEL DEL AVATAR: INSIGNIAS (HU 2.7), PERFIL (HU 2.1/2.2) Y ADMIN (RBAC)
+// 6. PANEL DEL AVATAR: INSIGNIAS, PERFIL Y ADMIN RBAC
 // ============================================================================
 
 function AccountDrawer({
+  isDark,
   user,
   gamification,
   activeTab,
@@ -2877,6 +3343,7 @@ function AccountDrawer({
   onLogout,
   notify,
 }: {
+  isDark: boolean;
   user: UserProfile;
   gamification: GamificationSummary;
   activeTab: DrawerTabKey;
@@ -2892,6 +3359,14 @@ function AccountDrawer({
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
   const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
+
+  const cardSurface = isDark
+    ? 'bg-[#132113] border-[#243824]'
+    : 'bg-white border-[#E6E8DF]';
+  const subText = isDark ? 'text-[#9FB09F]' : 'text-[#5A655A]';
+  const inputClass = isDark
+    ? 'w-full px-4 py-2.5 rounded-2xl border border-[#2A3F2A] bg-[#101C10] text-white text-sm'
+    : 'w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] bg-white text-[#122612] text-sm';
 
   useEffect(() => {
     apiRequest<BadgeItem[] | { items: BadgeItem[] }>('/users/me/badges')
@@ -2935,12 +3410,22 @@ function AccountDrawer({
   };
 
   return (
-    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
-      <div className="w-full max-w-lg bg-[#F6F7F2] text-[#122612] h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+    <div className="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex justify-end">
+      <div
+        className={`w-full max-w-lg h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between shadow-2xl border-l ${
+          isDark
+            ? 'bg-[#0D190D] text-[#F3F6F1] border-[#1E311E]'
+            : 'bg-[#F6F7F2] text-[#122612] border-[#E6E8DF]'
+        }`}
+      >
         <div className="space-y-6">
           <div className="flex items-center justify-between">
             <div>
-              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A]">
+              <p
+                className={`text-[11px] font-bold uppercase tracking-[0.12em] ${
+                  isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
+                }`}
+              >
                 CUENTA Y PROGRESO
               </p>
               <h2 className="text-2xl font-extrabold">{user.nickname || user.email}</h2>
@@ -2948,21 +3433,27 @@ function AccountDrawer({
             <button
               type="button"
               onClick={onClose}
-              className="px-4 py-2 rounded-full bg-white border border-[#DCE0D5] text-xs font-extrabold cursor-pointer"
+              className={`px-4 py-2 rounded-full border text-xs font-extrabold cursor-pointer ${
+                isDark
+                  ? 'bg-[#132113] border-[#243824] text-white'
+                  : 'bg-white border-[#DCE0D5] text-[#122612]'
+              }`}
             >
               Cerrar ✕
             </button>
           </div>
 
           {/* Pestañas Internas */}
-          <div className="flex gap-2">
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={() => setActiveTab('badges')}
               className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
                 activeTab === 'badges'
                   ? 'bg-[#98E665] text-[#122612]'
-                  : 'bg-white border border-[#DCE0D5]'
+                  : isDark
+                  ? 'bg-[#132113] border border-[#243824] text-[#C7D6C7]'
+                  : 'bg-white border border-[#DCE0D5] text-[#122612]'
               }`}
             >
               Logros e Insignias
@@ -2973,7 +3464,9 @@ function AccountDrawer({
               className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
                 activeTab === 'profile'
                   ? 'bg-[#98E665] text-[#122612]'
-                  : 'bg-white border border-[#DCE0D5]'
+                  : isDark
+                  ? 'bg-[#132113] border border-[#243824] text-[#C7D6C7]'
+                  : 'bg-white border border-[#DCE0D5] text-[#122612]'
               }`}
             >
               Mi Perfil
@@ -2985,7 +3478,9 @@ function AccountDrawer({
                 className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
                   activeTab === 'admin'
                     ? 'bg-[#98E665] text-[#122612]'
-                    : 'bg-white border border-[#DCE0D5]'
+                    : isDark
+                    ? 'bg-[#132113] border border-[#243824] text-[#C7D6C7]'
+                    : 'bg-white border border-[#DCE0D5] text-[#122612]'
                 }`}
               >
                 Admin RBAC
@@ -2997,16 +3492,16 @@ function AccountDrawer({
           {activeTab === 'badges' && (
             <div className="space-y-4">
               <div className="grid grid-cols-3 gap-3">
-                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
-                  <p className="text-[11px] text-[#5A655A]">Nivel</p>
+                <div className={`border rounded-2xl p-4 ${cardSurface}`}>
+                  <p className={`text-[11px] ${subText}`}>Nivel</p>
                   <p className="text-xl font-extrabold">{gamification.level}</p>
                 </div>
-                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
-                  <p className="text-[11px] text-[#5A655A]">Experiencia</p>
+                <div className={`border rounded-2xl p-4 ${cardSurface}`}>
+                  <p className={`text-[11px] ${subText}`}>Experiencia</p>
                   <p className="text-xl font-extrabold">{gamification.xp} XP</p>
                 </div>
-                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
-                  <p className="text-[11px] text-[#5A655A]">Racha</p>
+                <div className={`border rounded-2xl p-4 ${cardSurface}`}>
+                  <p className={`text-[11px] ${subText}`}>Racha</p>
                   <p className="text-xl font-extrabold">{gamification.streak_days ?? 0}d</p>
                 </div>
               </div>
@@ -3019,18 +3514,24 @@ function AccountDrawer({
                       key={b.id}
                       className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
                         unlocked
-                          ? 'bg-white border-[#98E665]'
+                          ? isDark
+                            ? 'bg-[#132113] border-[#98E665]'
+                            : 'bg-white border-[#98E665]'
+                          : isDark
+                          ? 'bg-[#101C10]/70 border-[#223522] opacity-65'
                           : 'bg-white/60 border-[#E6E8DF] opacity-65'
                       }`}
                     >
                       <div>
                         <p className="text-sm font-extrabold">{b.name}</p>
-                        <p className="text-xs text-[#5A655A] mt-0.5">{b.description}</p>
+                        <p className={`text-xs mt-0.5 ${subText}`}>{b.description}</p>
                       </div>
                       <span
                         className={`px-3 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
                           unlocked
                             ? 'bg-[#98E665] text-[#122612]'
+                            : isDark
+                            ? 'bg-[#1E311E] text-[#8FA18F]'
                             : 'bg-[#E6E8DF] text-[#5A655A]'
                         }`}
                       >
@@ -3048,18 +3549,18 @@ function AccountDrawer({
             <div className="space-y-5">
               <form
                 onSubmit={handleSaveProfile}
-                className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3"
+                className={`border rounded-3xl p-5 space-y-3 ${cardSurface}`}
               >
                 <h3 className="text-sm font-extrabold">Identidad (HU 2.1)</h3>
                 <input
                   type="text"
                   value={nickname}
                   onChange={(e) => setNickname(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                  className={inputClass}
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-full bg-[#98E665] text-xs font-extrabold cursor-pointer"
+                  className="px-5 py-2.5 rounded-full bg-[#98E665] text-[#122612] text-xs font-extrabold cursor-pointer"
                 >
                   Guardar apodo
                 </button>
@@ -3067,7 +3568,7 @@ function AccountDrawer({
 
               <form
                 onSubmit={handleSavePassword}
-                className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3"
+                className={`border rounded-3xl p-5 space-y-3 ${cardSurface}`}
               >
                 <h3 className="text-sm font-extrabold">Cambiar contraseña (HU 2.2)</h3>
                 <input
@@ -3076,7 +3577,7 @@ function AccountDrawer({
                   placeholder="Contraseña actual"
                   value={currentPassword}
                   onChange={(e) => setCurrentPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                  className={inputClass}
                 />
                 <input
                   type="password"
@@ -3084,11 +3585,15 @@ function AccountDrawer({
                   placeholder="Nueva contraseña"
                   value={newPassword}
                   onChange={(e) => setNewPassword(e.target.value)}
-                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                  className={inputClass}
                 />
                 <button
                   type="submit"
-                  className="px-5 py-2.5 rounded-full bg-[#122612] text-white text-xs font-extrabold cursor-pointer"
+                  className={`px-5 py-2.5 rounded-full text-xs font-extrabold cursor-pointer ${
+                    isDark
+                      ? 'bg-[#1E3B1E] text-[#98E665] border border-[#386638]'
+                      : 'bg-[#122612] text-white'
+                  }`}
                 >
                   Actualizar clave
                 </button>
@@ -3098,18 +3603,22 @@ function AccountDrawer({
 
           {/* Contenido Tab Admin RBAC */}
           {activeTab === 'admin' && isAdmin && (
-            <div className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3">
+            <div className={`border rounded-3xl p-5 space-y-3 ${cardSurface}`}>
               <h3 className="text-sm font-extrabold">Usuarios registrados ({adminUsers.length})</h3>
               {adminUsers.map((u) => (
                 <div
                   key={u.id}
-                  className="p-3 rounded-2xl border border-[#ECEEE6] flex items-center justify-between text-xs"
+                  className={`p-3 rounded-2xl border flex items-center justify-between text-xs ${
+                    isDark ? 'bg-[#101C10] border-[#223522]' : 'border-[#ECEEE6]'
+                  }`}
                 >
                   <div>
                     <p className="font-bold">{u.email}</p>
-                    <p className="text-[#5A655A]">Rol: {u.role}</p>
+                    <p className={subText}>Rol: {u.role}</p>
                   </div>
-                  <span className="font-bold text-[#2F6B1E]">
+                  <span
+                    className={`font-bold ${isDark ? 'text-[#98E665]' : 'text-[#2F6B1E]'}`}
+                  >
                     {u.is_active === false ? 'Inactivo' : 'Activo'}
                   </span>
                 </div>
@@ -3121,7 +3630,7 @@ function AccountDrawer({
         <button
           type="button"
           onClick={onLogout}
-          className="mt-8 w-full py-3 rounded-full border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-extrabold cursor-pointer"
+          className="mt-8 w-full py-3 rounded-full border border-rose-700/70 bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 text-xs font-extrabold cursor-pointer"
         >
           Cerrar sesión
         </button>
