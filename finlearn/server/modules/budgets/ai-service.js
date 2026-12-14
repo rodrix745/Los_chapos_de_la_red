@@ -102,9 +102,48 @@ export function buildDeterministicFallbackExplanation(anonymizedPayload) {
   }
 }
 
+const SYSTEM_PROMPT =
+  'Eres un asesor de finanzas personales de FinLearn, una plataforma educativa colombiana. ' +
+  'Recibes un presupuesto mensual anónimo en JSON (montos en pesos colombianos, COP). ' +
+  'Explica en español claro y cercano cómo está distribuido el ingreso según la regla aplicada, ' +
+  'señala los rubros en déficit si los hay y da consejos concretos y accionables. ' +
+  'Los rubros son NEEDS (necesidades), WANTS (deseos) y SAVINGS (ahorro). ' +
+  'No inventes datos que no estén en el JSON. ' +
+  'Responde únicamente con un objeto JSON con esta forma exacta: ' +
+  '{"summary": "<2 a 4 frases>", "recommendations": ["<consejo>", "..."]} ' +
+  'con entre 2 y 4 recomendaciones.'
+
+// OpenAI-compatible Chat Completions request (OpenAI, Gemini, Groq, OpenRouter, Ollama...).
+// Only the anonymized payload is sent (BR-38).
+function buildChatCompletionsBody(model, anonymizedPayload) {
+  return {
+    model,
+    response_format: { type: 'json_object' },
+    messages: [
+      { role: 'system', content: SYSTEM_PROMPT },
+      { role: 'user', content: JSON.stringify(anonymizedPayload) },
+    ],
+  }
+}
+
+// Models sometimes wrap JSON in a ```json fence even when asked not to.
+function parseChatCompletionsContent(rawJson) {
+  const content = rawJson?.choices?.[0]?.message?.content
+  if (typeof content !== 'string') return null
+  const unfenced = content.trim().replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/, '')
+  try {
+    return JSON.parse(unfenced)
+  } catch {
+    return null
+  }
+}
+
 export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
   const anonymizedPayload = buildAnonymizedBudgetPayload(budgetRow, ruleRow)
   const aiUrl = process.env.AI_EXPLANATION_URL?.trim()
+  // When a model is configured, AI_EXPLANATION_URL is an OpenAI-compatible
+  // /chat/completions endpoint; otherwise it receives the raw payload directly.
+  const model = process.env.AI_EXPLANATION_MODEL?.trim()
 
   if (!aiUrl) {
     return buildDeterministicFallbackExplanation(anonymizedPayload)
@@ -121,12 +160,16 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
     headers.Authorization = `Bearer ${process.env.AI_EXPLANATION_API_KEY}`
   }
 
+  const requestBody = model
+    ? buildChatCompletionsBody(model, anonymizedPayload)
+    : anonymizedPayload
+
   try {
     // Create a fresh per-request timeout signal so each request gets its own timer.
     const response = await fetch(aiUrl, {
       method: 'POST',
       headers,
-      body: JSON.stringify(anonymizedPayload),
+      body: JSON.stringify(requestBody),
       signal: AbortSignal.timeout(timeoutMs),
     })
 
@@ -135,7 +178,9 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
     }
 
     const rawJson = await response.json()
-    const parsed = externalAiResponseSchema.safeParse(rawJson)
+    const parsed = externalAiResponseSchema.safeParse(
+      model ? parseChatCompletionsContent(rawJson) : rawJson,
+    )
     if (!parsed.success) {
       return buildDeterministicFallbackExplanation(anonymizedPayload)
     }
