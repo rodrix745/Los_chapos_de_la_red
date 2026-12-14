@@ -6,8 +6,8 @@ export function RootLayout() {
   if (pathname === "/login" || pathname === "/register" || pathname === "/budget" || pathname.startsWith("/learn")) return <Outlet />
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-gray-950 text-gray-100">
+    <div lang="es">
       <Outlet />
-    </main>
+    </div>
   )
 }
