@@ -2400,36 +2400,42 @@ function BudgetExperienceView({
   const wantsTarget = Math.round((incomeCop * activeRule.wants_pct) / 100);
   const savingsTarget = Math.round((incomeCop * activeRule.savings_pct) / 100);
 
+  const createBudgetFromForm = async () => {
+    const categories = await apiRequest<ExpenseCategory[]>('/expense-categories');
+    const expenses = [
+      { name: 'Arriendo', amount_cop: rentCop, bucket: 'NEEDS' },
+      { name: 'Transporte', amount_cop: transportCop, bucket: 'NEEDS' },
+      { name: 'Servicios', amount_cop: utilitiesCop, bucket: 'NEEDS' },
+      { name: 'Entretenimiento', amount_cop: wantsCop, bucket: 'WANTS' },
+    ];
+    const fixed_expenses = expenses.filter(e => e.amount_cop > 0).map(e => {
+      const category = categories.find(c => c.bucket === e.bucket && c.name.toLowerCase().includes(e.name.toLowerCase()));
+      if (!category) throw new Error(`Falta configurar la categoría de ${e.name}.`);
+      return { category_id: category.id, name: e.name, amount_cop: e.amount_cop };
+    });
+    const created = await apiRequest<BudgetRecord>('/budgets', {
+      method: 'POST',
+      body: JSON.stringify({
+        month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
+        monthly_income_cop: incomeCop,
+        distribution_rule_id: activeRule.id,
+        savings_goal_cop: savingsGoalCop || null,
+        fixed_expenses,
+      }),
+    });
+    setSavedBudget(created);
+    apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
+      .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
+      .catch(() => {});
+    return created;
+  };
+
   const handleSavePlan = async () => {
+    if (saving || aiLoading || savedBudget) return;
     setSaving(true);
     try {
-      const categories = await apiRequest<ExpenseCategory[]>('/expense-categories');
-      const expenses = [
-        { name: 'Arriendo', amount_cop: rentCop, bucket: 'NEEDS' },
-        { name: 'Transporte', amount_cop: transportCop, bucket: 'NEEDS' },
-        { name: 'Servicios', amount_cop: utilitiesCop, bucket: 'NEEDS' },
-        { name: 'Entretenimiento', amount_cop: wantsCop, bucket: 'WANTS' },
-      ];
-      const fixed_expenses = expenses.filter(e => e.amount_cop > 0).map(e => {
-        const category = categories.find(c => c.bucket === e.bucket && c.name.toLowerCase().includes(e.name.toLowerCase()));
-        if (!category) throw new Error(`Falta configurar la categoría de ${e.name}.`);
-        return { category_id: category.id, name: e.name, amount_cop: e.amount_cop };
-      });
-      const created = await apiRequest<BudgetRecord>('/budgets', {
-        method: 'POST',
-        body: JSON.stringify({
-          month: `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`,
-          monthly_income_cop: incomeCop,
-          distribution_rule_id: activeRule.id,
-          savings_goal_cop: savingsGoalCop || null,
-          fixed_expenses,
-        }),
-      });
-      setSavedBudget(created);
+      await createBudgetFromForm();
       notify('ok', '¡Guardamos tu presupuesto!');
-      apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
-        .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
-        .catch(() => {});
     } catch (err) {
       if (err instanceof ApiError && err.status === 409) {
         notify('err', 'Ya guardaste un plan este mes. Puedes abrirlo desde Planes guardados.');
@@ -2445,11 +2451,12 @@ function BudgetExperienceView({
   };
 
   const handleAnalyzeWithAi = async () => {
-    if (!savedBudget || !consent || aiLoading) return;
+    if (!consent || saving || aiLoading) return;
     setAiLoading(true);
     try {
+      const budget = savedBudget ?? await createBudgetFromForm();
       const aiRes = await apiRequest<AiExplanation>(
-        `/budgets/${savedBudget.budget_id}/ai-explanation`,
+        `/budgets/${budget.budget_id}/ai-explanation`,
         { method: 'POST', body: JSON.stringify({ consent_granted: true }) }
       );
       setAiExplanation(aiRes);
@@ -2648,11 +2655,22 @@ function BudgetExperienceView({
               </div>
             </div>
 
+            <label className="flex items-center gap-3 text-sm">
+              <input
+                type="checkbox"
+                checked={consent}
+                disabled={saving || aiLoading}
+                onChange={(event) => setConsent(event.target.checked)}
+              />
+              Autorizo a FinLearn a enviar únicamente los totales de este plan a un servicio de IA externo.
+            </label>
+            {aiLoading && <p className="text-xs" role="status">Generando explicación…</p>}
+
             {/* Botones de Acción + Análisis IA (HU 5.2) */}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                disabled={saving || Boolean(savedBudget)} aria-busy={saving}
+                disabled={saving || aiLoading || Boolean(savedBudget)} aria-busy={saving}
                 onClick={handleSavePlan}
                 className="px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
               >
@@ -2679,7 +2697,7 @@ function BudgetExperienceView({
 
               <button
                 type="button"
-                disabled={aiLoading || !consent || !savedBudget} aria-busy={aiLoading}
+                disabled={saving || aiLoading || !consent} aria-busy={aiLoading}
                 onClick={handleAnalyzeWithAi}
                 className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                   isDark
@@ -2691,13 +2709,6 @@ function BudgetExperienceView({
               </button>
             </div>
 
-            {savedBudget ? (
-              <label className="flex items-center gap-3 text-sm">
-                <input type="checkbox" checked={consent} disabled={aiLoading}
-                  onChange={e => setConsent(e.target.checked)} />
-                Autorizo enviar los importes de este plan a un servicio externo de IA para explicarlo.
-              </label>
-            ) : <p className="text-sm">Guarda el plan para solicitar una explicación con IA.</p>}
             {aiExplanation && (
               <div className="p-5 rounded-2xl bg-[#101C10] border border-[#2C462C] text-[#F3F6F1] space-y-3 text-xs">
                 <div className="flex items-center justify-between">
@@ -2866,6 +2877,9 @@ function BudgetExperienceView({
               if (!(incomeCop > 0) || [rentCop, transportCop, utilitiesCop, wantsCop, savingsGoalCop].some(v => !Number.isFinite(v) || v < 0)) {
                 return notify('err', 'El ingreso debe ser positivo y los demás valores no pueden ser negativos.');
               }
+              setSavedBudget(null);
+              setAiExplanation(null);
+              setConsent(false);
               setViewStep('result');
             }}
             className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
@@ -2918,7 +2932,12 @@ function BudgetExperienceView({
                     setSavingsGoalCop(b.savings_goal_cop ?? 0);
                     setRuleId(b.rule_applied.id);
                     setSavedBudget(b);
+                    setAiExplanation(null);
+                    setConsent(false);
                     setViewStep('result');
+                    apiRequest<AiExplanation>('/budgets/' + b.budget_id + '/ai-explanation')
+                      .then(setAiExplanation)
+                      .catch(() => {});
                   }}
                   className={`w-full text-left p-3 rounded-2xl border hover:border-[#98E665] text-xs flex items-center justify-between cursor-pointer ${
                     isDark
