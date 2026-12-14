@@ -1,8 +1,10 @@
+// Gamification model: XP rules, streak computation and badge evaluation.
+// No HTTP or response shaping here.
 import { asc, eq } from 'drizzle-orm'
-import { db } from '../../settings/db.js'
-import { userLessonProgress, quizAttempts } from '../learning/schema.js'
-import { budgets } from '../budgets/schema.js'
-import { badges, userBadges } from './schema.js'
+import { db } from '../../../settings/db.js'
+import { userLessonProgress, quizAttempts } from '../../learning/schema.js'
+import { budgets } from '../../budgets/schema.js'
+import { badges, userBadges } from '../schema.js'
 
 const XP_PER_LEVEL = 200
 export const XP_PER_LESSON = 50
@@ -93,7 +95,9 @@ async function ensureDefaultBadges() {
   await db.insert(badges).values(DEFAULT_BADGES).onConflictDoNothing()
 }
 
-async function evaluateUserActivityAndBadges(userId) {
+// Recomputes XP, streaks and badge unlocks from the user's activity.
+// Grants are idempotent (unique index on user/badge).
+export async function evaluateUserActivityAndBadges(userId) {
   await ensureDefaultBadges()
 
   const [lessonsRows, attemptRows, budgetRows] = await Promise.all([
@@ -203,35 +207,4 @@ async function evaluateUserActivityAndBadges(userId) {
     catalog,
     unlockedMap,
   }
-}
-
-// GET /api/v1/users/me/gamification (BR-13)
-export async function getGamificationStatus(req, res) {
-  const stats = await evaluateUserActivityAndBadges(req.user.id)
-
-  return res.status(200).json({
-    total_xp: stats.totalXp,
-    current_level: stats.currentLevel,
-    xp_to_next_level: stats.xpToNextLevel,
-    current_streak_days: stats.currentStreakDays,
-    longest_streak_days: stats.longestStreakDays,
-  })
-}
-
-// GET /api/v1/users/me/badges (BR-12)
-export async function listUserBadges(req, res) {
-  const stats = await evaluateUserActivityAndBadges(req.user.id)
-
-  const items = stats.catalog.map((badge) => {
-    const unlockedAt = stats.unlockedMap.get(badge.id) ?? null
-    return {
-      id: badge.id,
-      code: badge.code,
-      name: badge.name,
-      unlocked: unlockedAt !== null,
-      unlocked_at: unlockedAt ? unlockedAt.toISOString() : null,
-    }
-  })
-
-  return res.status(200).json(items)
 }

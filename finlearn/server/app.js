@@ -4,16 +4,16 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import swaggerUi from 'swagger-ui-express'
 import YAML from 'yamljs'
-import { register } from './modules/users/register.js'
-import { login } from './modules/users/login.js'
-import { profile } from './modules/users/profile.js'
-import { updateProfile, changePassword } from './modules/users/profile-update.js'
-import { requestPasswordReset, confirmPasswordReset } from './modules/users/password-reset.js'
+import { register } from './modules/users/controllers/register.js'
+import { login } from './modules/users/controllers/login.js'
+import { profile } from './modules/users/controllers/profile.js'
+import { updateProfile, changePassword } from './modules/users/controllers/profile-update.js'
+import { requestPasswordReset, confirmPasswordReset } from './modules/users/controllers/password-reset.js'
 import {
   listAdminUsers,
   updateAdminUserRole,
   updateAdminUserStatus,
-} from './modules/users/admin-handlers.js'
+} from './modules/users/controllers/admin.js'
 import { learningRouter } from './modules/learning/routes.js'
 import { budgetRouter } from './modules/budgets/routes.js'
 import { gamificationRouter } from './modules/gamification/routes.js'

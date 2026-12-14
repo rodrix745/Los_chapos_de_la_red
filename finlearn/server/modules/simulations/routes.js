@@ -6,8 +6,11 @@ import {
   getSimulationState,
   submitSimulationDecision,
   getSimulationSummary,
-} from './handlers.js'
-import { createAdminScenario, updateAdminScenario } from './admin-handlers.js'
+} from './controllers/simulations.js'
+import {
+  createAdminScenarioController,
+  updateAdminScenarioController,
+} from './controllers/admin.js'
 
 export const simulationRouter = express.Router()
 
@@ -17,5 +20,5 @@ simulationRouter.get('/simulations/:simulationId', requireAuth, getSimulationSta
 simulationRouter.post('/simulations/:simulationId/decisions', requireAuth, submitSimulationDecision)
 simulationRouter.get('/simulations/:simulationId/summary', requireAuth, getSimulationSummary)
 
-simulationRouter.post('/admin/scenarios', requireAuth, requireRole('admin'), createAdminScenario)
-simulationRouter.put('/admin/scenarios/:id', requireAuth, requireRole('admin'), updateAdminScenario)
+simulationRouter.post('/admin/scenarios', requireAuth, requireRole('admin'), createAdminScenarioController)
+simulationRouter.put('/admin/scenarios/:id', requireAuth, requireRole('admin'), updateAdminScenarioController)

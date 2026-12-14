@@ -22,7 +22,7 @@ Stack: React + Vite + TypeScript + Tailwind + TanStack Router (client/) · Expre
 - Client: Vite reads the same `.env` (`envDir: "../"`); runtime values must be `VITE_*` prefixed. In dev, `/api/*` is proxied to the server port from `PORT`.
 
 ## Backend (server/)
-- Domain modules: `modules/<domain>/` holds the endpoint handlers next to their `*.test.js` files (e.g. `modules/users/register.js` + `register.test.js`).
+- Backend modules follow MVC, folders per layer (all modules migrated): `modules/<domain>/routes.js` wires paths; `controllers/` validate input (Zod) and orchestrate; `models/` hold queries and domain rules (`engine.js`-style pure logic lives here too); `views/` shape the JSON contract (serializers + `field-errors`). Controllers never touch the DB or build response JSON by hand. `schema.js` (Drizzle tables) stays at the module root — drizzle-kit's glob, `seed.js` and the endpoint tests import it directly. Endpoint tests stay at the module root too (e.g. `modules/users/login.test.js`).
 - Layering: `app.js` only wires routes; `index.js` is the entry point; `settings/db.js` owns the db pool/Drizzle; `settings/env.js` owns config.
 - DB access via Drizzle (models in `modules/<domain>/schema.js`). No raw SQL in endpoints. Schema changes: edit the model, run `pnpm drizzle-kit generate` in `server/`, and commit the SQL it adds to `server/drizzle/`. Migrations apply at boot (`migrateToLatest` in `settings/db.js`) and in the tests' `beforeAll`; applied ones are tracked per database in `drizzle.__drizzle_migrations`.
 - Input validation with Zod. Shape: valid → proceed; 400 `{ errors: { field: message } }`; 409/401 `{ message }`. Register: email format, nickname present, password ≥ 8 chars. Login: required-field presence only.

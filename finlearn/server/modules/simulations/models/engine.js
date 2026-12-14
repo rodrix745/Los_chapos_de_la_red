@@ -154,36 +154,8 @@ export function getScheduledDailyCashflow(scenario, day) {
   return roundCop(paydayBonus - dailyExpense)
 }
 
-export function formatSimulationState(sim, scenario) {
-  const isCompleted = sim.status === 'COMPLETED'
-  const daySpec = isCompleted ? null : getDaySpec(scenario, sim.currentDay)
-
-  return {
-    simulation_id: sim.id,
-    scenario_id: scenario.id,
-    scenario_title: scenario.title,
-    status: sim.status,
-    current_day: sim.currentDay,
-    total_days: TOTAL_SIMULATION_DAYS,
-    balance_cop: roundCop(sim.balanceCop),
-    savings_cop: roundCop(sim.savingsCop),
-    debt_cop: roundCop(sim.debtCop),
-    wellbeing_score: sim.wellbeingScore,
-    day_prompt: daySpec ? daySpec.prompt : 'Simulación de 30 días completada.',
-    available_decisions: daySpec
-      ? daySpec.options.map((opt) => ({
-          id: opt.id,
-          label: opt.label,
-          balance_delta_cop: opt.balance_delta_cop,
-          savings_delta_cop: opt.savings_delta_cop,
-          debt_delta_cop: opt.debt_delta_cop,
-          wellbeing_delta: opt.wellbeing_delta,
-        }))
-      : [],
-  }
-}
-
-export function buildSimulationSummary(sim, scenario, decisionLogs) {
+// Final score, financial health rating and recommendations (BR-28).
+export function computeFinalScore(sim, scenario) {
   const netWorth = roundCop(sim.balanceCop + sim.savingsCop - sim.debtCop)
   const baseline = Math.max(1, scenario.initialBalanceCop + scenario.monthlyIncomeCop)
   const liquidityRatio = Math.max(0, Math.min(1, netWorth / baseline))
@@ -216,28 +188,5 @@ export function buildSimulationSummary(sim, scenario, decisionLogs) {
     recommendations.push('Excelente gestión mensual: mantuviste liquidez positiva, ahorro creciente y bajo endeudamiento.')
   }
 
-  return {
-    simulation_id: sim.id,
-    scenario_id: scenario.id,
-    scenario_title: scenario.title,
-    status: sim.status,
-    final_balance_cop: roundCop(sim.balanceCop),
-    final_savings_cop: roundCop(sim.savingsCop),
-    final_debt_cop: roundCop(sim.debtCop),
-    final_wellbeing_score: sim.wellbeingScore,
-    final_score: finalScore,
-    financial_health_rating: financialHealthRating,
-    recommendations,
-    decision_log: decisionLogs.map((entry) => ({
-      day: entry.day,
-      decision_id: entry.decisionId,
-      decision_label: entry.decisionLabel,
-      consequence_text: entry.consequenceText,
-      balance_delta_cop: roundCop(entry.balanceDeltaCop),
-      savings_delta_cop: roundCop(entry.savingsDeltaCop),
-      debt_delta_cop: roundCop(entry.debtDeltaCop),
-      wellbeing_delta: entry.wellbeingDelta,
-      balance_after_cop: roundCop(entry.balanceAfterCop),
-    })),
-  }
+  return { finalScore, financialHealthRating, recommendations }
 }

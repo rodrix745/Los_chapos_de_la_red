@@ -10,12 +10,12 @@ import {
   getUserProgressSummary,
   checkQuizAnswer,
   getNextLesson,
-} from './handlers.js'
+} from './controllers/learning.js'
 import {
-  createAdminLesson,
-  updateAdminLesson,
-  publishAdminLesson,
-} from './admin-handlers.js'
+  createAdminLessonController,
+  updateAdminLessonController,
+  publishAdminLessonController,
+} from './controllers/admin.js'
 
 export const learningRouter = express.Router()
 
@@ -29,6 +29,6 @@ learningRouter.post('/quizzes/:quizId/questions/:questionId/check', requireAuth,
 learningRouter.get('/users/me/progress', requireAuth, getUserProgressSummary)
 learningRouter.get('/users/me/next-lesson', requireAuth, getNextLesson)
 
-learningRouter.post('/admin/lessons', requireAuth, requireRole('admin'), createAdminLesson)
-learningRouter.put('/admin/lessons/:id', requireAuth, requireRole('admin'), updateAdminLesson)
-learningRouter.patch('/admin/lessons/:id/publish', requireAuth, requireRole('admin'), publishAdminLesson)
+learningRouter.post('/admin/lessons', requireAuth, requireRole('admin'), createAdminLessonController)
+learningRouter.put('/admin/lessons/:id', requireAuth, requireRole('admin'), updateAdminLessonController)
+learningRouter.patch('/admin/lessons/:id/publish', requireAuth, requireRole('admin'), publishAdminLessonController)

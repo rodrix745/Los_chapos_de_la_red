@@ -6,16 +6,16 @@ import {
   createBudget,
   listBudgets,
   getBudgetDetail,
-} from './handlers.js'
+} from './controllers/budgets.js'
 import {
-  createDistributionRule,
-  updateDistributionRule,
-  deleteDistributionRule,
-} from './admin-handlers.js'
+  createDistributionRuleController,
+  updateDistributionRuleController,
+  deleteDistributionRuleController,
+} from './controllers/admin.js'
 import {
   createBudgetAiExplanation,
   getBudgetAiExplanation,
-} from './ai-handlers.js'
+} from './controllers/ai.js'
 
 export const budgetRouter = express.Router()
 
@@ -27,6 +27,6 @@ budgetRouter.get('/budgets/:budgetId', requireAuth, getBudgetDetail)
 budgetRouter.post('/budgets/:budgetId/ai-explanation', requireAuth, createBudgetAiExplanation)
 budgetRouter.get('/budgets/:budgetId/ai-explanation', requireAuth, getBudgetAiExplanation)
 
-budgetRouter.post('/admin/distribution-rules', requireAuth, requireRole('admin'), createDistributionRule)
-budgetRouter.put('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), updateDistributionRule)
-budgetRouter.delete('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), deleteDistributionRule)
+budgetRouter.post('/admin/distribution-rules', requireAuth, requireRole('admin'), createDistributionRuleController)
+budgetRouter.put('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), updateDistributionRuleController)
+budgetRouter.delete('/admin/distribution-rules/:id', requireAuth, requireRole('admin'), deleteDistributionRuleController)
