@@ -52,10 +52,19 @@ export function listScenarios(signal?: AbortSignal) {
   return api<SimulationScenario[]>("/simulations/scenarios", { signal })
 }
 
-export function startSimulation(scenarioId: number) {
+export function getActiveSimulation(signal?: AbortSignal) {
+  return api<{ id: number | null }>("/users/me/active-simulation", { signal })
+}
+
+export function getSimulation(simulationId: number, signal?: AbortSignal) {
+  return api<SimulationState>(`/simulations/${simulationId}`, { signal })
+}
+
+export function startSimulation(scenarioId: number, signal?: AbortSignal) {
   return api<SimulationState>("/simulations", {
     method: "POST",
     body: { scenario_id: scenarioId },
+    signal,
   })
 }
 

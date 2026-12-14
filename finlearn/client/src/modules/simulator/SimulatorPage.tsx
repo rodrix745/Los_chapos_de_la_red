@@ -3,6 +3,8 @@ import { AppHeader } from "../../components/AppHeader"
 import { ProgressBar } from "../learn/components/ProgressBar"
 import { formatCop } from "../budget/models/format"
 import {
+  getActiveSimulation,
+  getSimulation,
   getSimulationSummary,
   listScenarios,
   startSimulation,
@@ -47,20 +49,33 @@ export function SimulatorPage() {
   }
 
   useEffect(() => {
-    listScenarios()
-      .then(async (rows) => {
-        if (rows.length === 0) {
+    const controller = new AbortController()
+    const { signal } = controller
+
+    Promise.all([listScenarios(signal), getActiveSimulation(signal)])
+      .then(async ([rows, active]) => {
+        if (signal.aborted) return
+        if (rows.length === 0 && active.id === null) {
           setError("There are no published scenarios yet. Check back soon.")
-          setWorking(false)
           return
         }
+
         setScenarios(rows)
-        await load(rows[0].id)
+        const current = active.id === null
+          ? await startSimulation(rows[0].id, signal)
+          : await getSimulation(active.id, signal)
+        if (signal.aborted) return
+
+        setScenarioId(current.scenario_id)
+        setState(current)
       })
-      .catch((e) => {
-        setError(simulationErrorMessage(e, "We could not load the scenarios."))
-        setWorking(false)
+      .catch((error) => {
+        if (!signal.aborted) setError(simulationErrorMessage(error, "We could not load the simulation."))
       })
+      .finally(() => {
+        if (!signal.aborted) setWorking(false)
+      })
+    return () => controller.abort()
   }, [])
 
   async function handleDecision(option: DecisionOption) {
