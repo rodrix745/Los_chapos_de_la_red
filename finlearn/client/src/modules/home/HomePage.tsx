@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react"
+import { Link } from "@tanstack/react-router"
 import { profileService, type Profile } from "./services/profile-service"
 
 // The route guard guarantees the token exists here; a rejected 401 is
@@ -23,8 +24,13 @@ export function HomePage() {
   }
 
   return (
-    <h1 className="text-2xl font-bold">
-      Welcome, <span data-testid="nickname">{profile.nickname}</span>
-    </h1>
+    <div className="grid gap-4 text-center">
+      <h1 className="text-2xl font-bold">
+        Welcome, <span data-testid="nickname">{profile.nickname}</span>
+      </h1>
+      <Link to="/budget" className="font-semibold text-lime-300 underline">
+        Plan my budget →
+      </Link>
+    </div>
   )
 }
