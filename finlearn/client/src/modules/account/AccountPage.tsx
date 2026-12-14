@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react"
+import { Link } from "@tanstack/react-router"
 import { AppHeader } from "../../components/AppHeader"
 import { profileService, type Profile } from "../home/services/profile-service"
 import {
@@ -6,6 +7,7 @@ import {
   listBadges,
   updateNickname,
   type Badge,
+  type UpdatedProfile,
 } from "./services/account-service"
 import { serverErrorMessage } from "./models/errors"
 
@@ -44,8 +46,20 @@ export function AccountPage() {
           <div className="budget-layout">
             <div style={{ display: "grid", gap: 24 }}>
               {profileError && <p className="auth-form-error" role="alert">{profileError}</p>}
-              {profile && <NicknameForm initial={profile.nickname} onUpdated={setProfile} />}
+              {profile && (
+                <NicknameForm
+                  initial={profile.nickname}
+                  onUpdated={(updated) =>
+                    setProfile((prev) => (prev ? { ...prev, ...updated } : prev))
+                  }
+                />
+              )}
               {profile && <PasswordForm />}
+              {profile?.role === "admin" && (
+                <Link to="/admin" className="button-admin">
+                  Panel admin
+                </Link>
+              )}
             </div>
 
             <section aria-labelledby="badges-title">
@@ -76,7 +90,7 @@ function NicknameForm({
   onUpdated,
 }: {
   initial: string
-  onUpdated: (profile: Profile) => void
+  onUpdated: (profile: UpdatedProfile) => void
 }) {
   const [nickname, setNickname] = useState(initial)
   const [status, setStatus] = useState<{ ok: boolean; text: string } | null>(null)
