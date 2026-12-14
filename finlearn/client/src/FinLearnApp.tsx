@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useMemo, useState } from 'react';
 
 // ============================================================================
 // CONFIGURACIÓN Y CLIENTE HTTP (/api/v1)
@@ -626,6 +626,10 @@ export function App() {
     }
   }, []);
 
+  const handleClearInitialLesson = useCallback(() => {
+    setSelectedLessonId(null);
+  }, []);
+
   useEffect(() => {
     if (!token) return;
     let cancelled = false;
@@ -724,10 +728,6 @@ export function App() {
     setActiveNav('learn');
   };
 
-  const handleClearInitialLesson = useCallback(() => {
-    setSelectedLessonId(null);
-  }, []);
-
   return (
     <div
       className={`min-h-screen font-sans flex flex-col transition-colors duration-300 ${
@@ -742,7 +742,7 @@ export function App() {
             : 'bg-white/95 border-[#E6E8DF]'
         } backdrop-blur-sm`}
       >
-        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-18 py-3.5 flex items-center justify-between gap-4">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 min-h-[72px] py-3.5 flex items-center justify-between gap-4">
           <button
             type="button"
             onClick={() => {
@@ -892,7 +892,7 @@ function AuthPortal({
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [infoMsg, setInfoMsg] = useState<string | null>(null);
 
-  const handleSubmit = async (e: React.FormEvent) => {
+  const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     setErrorMsg(null);
     setInfoMsg(null);
@@ -1480,8 +1480,12 @@ function LearnExperienceView({
       if (idx) setLessonIndex(idx);
       const qId = detail.quiz_id || detail.quiz?.id;
       if (qId) {
-        const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
-        setQuiz(qDetail);
+        try {
+          const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
+          setQuiz(qDetail);
+        } catch {
+          setQuiz(null);
+        }
       }
       setStep('lesson');
     } catch (err) {
@@ -1504,8 +1508,12 @@ function LearnExperienceView({
         setCurrentQIndex(0);
         const qId = detail.quiz_id || detail.quiz?.id;
         if (qId) {
-          const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
-          if (!cancelled) setQuiz(qDetail);
+          try {
+            const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
+            if (!cancelled) setQuiz(qDetail);
+          } catch {
+            if (!cancelled) setQuiz(null);
+          }
         }
         if (!cancelled) setStep('lesson');
       })
@@ -1996,7 +2004,7 @@ function BudgetExperienceView({
           month: now.getMonth() + 1,
           year: now.getFullYear(),
           monthly_income_cop: Math.round(incomeCop),
-          rule_id: activeRule.id,
+          ...(activeRule.id !== 'default' ? { rule_id: activeRule.id } : {}),
           items,
         }),
       });
@@ -2013,17 +2021,23 @@ function BudgetExperienceView({
   };
 
   const handleAnalyzeWithAi = async () => {
-    let targetBudget = savedBudget || budgets[0] || null;
+    const currentMonth = now.getMonth() + 1;
+    const currentYear = now.getFullYear();
+    let targetBudget =
+      savedBudget ||
+      budgets.find((b) => b.month === currentMonth && b.year === currentYear) ||
+      budgets[0] ||
+      null;
     setAiLoading(true);
     try {
       if (!targetBudget) {
         const created = await apiRequest<BudgetRecord>('/budgets', {
           method: 'POST',
           body: JSON.stringify({
-            month: now.getMonth() + 1,
-            year: now.getFullYear(),
+            month: currentMonth,
+            year: currentYear,
             monthly_income_cop: Math.round(incomeCop),
-            rule_id: activeRule.id,
+            ...(activeRule.id !== 'default' ? { rule_id: activeRule.id } : {}),
             items: [
               { name: 'Arriendo', bucket: 'NEEDS', amount_cop: Math.round(rentCop) },
               { name: 'Transporte', bucket: 'NEEDS', amount_cop: Math.round(transportCop) },
@@ -2871,7 +2885,7 @@ function AccountDrawer({
     }
   }, [isAdmin]);
 
-  const handleSaveProfile = async (e: React.FormEvent) => {
+  const handleSaveProfile = async (e: FormEvent) => {
     e.preventDefault();
     try {
       const updated = await apiRequest<UserProfile>('/users/me', {
@@ -2885,7 +2899,7 @@ function AccountDrawer({
     }
   };
 
-  const handleSavePassword = async (e: React.FormEvent) => {
+  const handleSavePassword = async (e: FormEvent) => {
     e.preventDefault();
     try {
       await apiRequest('/users/me/password', {
