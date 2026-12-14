@@ -1,12 +1,20 @@
-import { createFileRoute, redirect } from "@tanstack/react-router"
-import { HomePage } from "../modules/home/HomePage"
-import { isAuthenticated } from "../auth"
+import { createFileRoute, Navigate } from '@tanstack/react-router';
+import { FinLearnApp } from '../FinLearnApp';
 
-export const Route = createFileRoute("/")({
-  beforeLoad: () => {
-    if (!isAuthenticated()) {
-      throw redirect({ to: "/login" })
-    }
-  },
-  component: HomePage,
-})
+function hasSessionToken(): boolean {
+  if (typeof window === 'undefined') return false;
+  return ['finlearn_access_token', 'finlearn_token', 'access_token', 'accessToken', 'token'].some(
+    (k) => Boolean(localStorage.getItem(k) || sessionStorage.getItem(k))
+  );
+}
+
+export const Route = createFileRoute('/')({
+  component: IndexPage,
+});
+
+function IndexPage() {
+  if (!hasSessionToken()) {
+    return <Navigate to="/login" />;
+  }
+  return <FinLearnApp />;
+}
