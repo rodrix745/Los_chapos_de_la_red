@@ -84,6 +84,14 @@ a { color: inherit; text-underline-offset: 4px; }
 .app-nav a { text-decoration: none; padding: 6px 0; border-bottom: 3px solid transparent; }
 .app-nav a.is-active { border-bottom-color: var(--finlearn-lime); }
 .app-logout { background: none; border: 0; padding: 8px; color: var(--finlearn-ink); text-decoration: underline; }
+.app-header-actions { display: flex; align-items: center; gap: 12px; }
+.app-avatar-wrap { position: relative; }
+.app-backdrop { position: fixed; inset: 0; z-index: 10; background: transparent; border: 0; cursor: default; }
+.app-menu { position: absolute; right: 0; top: calc(100% + 8px); z-index: 20; min-width: 190px; background: white; border: 1px solid var(--finlearn-line); border-radius: 14px; padding: 8px; display: grid; gap: 4px; box-shadow: 0 12px 30px rgba(0, 0, 0, .14); }
+.app-menu a, .app-menu button { text-align: left; padding: 10px 12px; border-radius: 10px; font-size: 14px; font-weight: 600; color: var(--finlearn-ink); text-decoration: none; background: none; border: 0; cursor: pointer; }
+.app-menu a:hover, .app-menu button:hover { background: #edf4e7; }
+.app-avatar { width: 44px; height: 44px; position: relative; z-index: 30; display: grid; place-items: center; padding: 0; border: 2.5px solid #4cae4f; border-radius: 999px; background-color: white; cursor: pointer; }
+.app-avatar:hover { background-color: #edf4e7; }
 
 /* Budget (HU 4.4) and AI explanation (HU 5.2) */
 .budget-page { width: min(100%, 1248px); margin: auto; padding: 48px 24px 56px; }

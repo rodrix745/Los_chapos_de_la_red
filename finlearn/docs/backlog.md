@@ -22,3 +22,4 @@ FinLearn: app web gamificada para enseñar finanzas personales a usuarios comune
 10. Como **usuario**, quiero **ver estadísticas de avance (% completitud teórica y desempeño histórico en simulaciones)**, para que **sepa qué tanto he progresado**. Requiere: #2, #5
 11. Como **usuario**, quiero **personalizar mi avatar/apodo y cerrar sesión desde los ajustes de mi cuenta**, para que **tenga control sobre mi identidad y mi sesión**. Requiere: #3
 12. Como **usuario**, quiero **recuperar mi contraseña mediante un link enviado a mi correo electrónico**, para que **vuelva a entrar a mi cuenta si la olvido**.
+13. Como **admin**, quiero **gestionar los usuarios registrados (ver lista, cambiar rol y estado) en el app modular**, para que **administre la plataforma sin depender del frontend legacy**. Requiere: #1
