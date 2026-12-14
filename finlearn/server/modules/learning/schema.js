@@ -58,6 +58,23 @@ export const userLessonProgress = pgTable(
   (table) => [uniqueIndex('user_lesson_progress_user_lesson_idx').on(table.userId, table.lessonId)],
 )
 
+// A lesson the learner has opened. Together with user_lesson_progress it gives the
+// "in progress" state (HU 3.1): started and not yet completed (RF-07).
+export const userLessonStarts = pgTable(
+  'user_lesson_starts',
+  {
+    id: serial('id').primaryKey(),
+    userId: integer('user_id')
+      .notNull()
+      .references(() => users.id, { onDelete: 'cascade' }),
+    lessonId: integer('lesson_id')
+      .notNull()
+      .references(() => lessons.id, { onDelete: 'cascade' }),
+    startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex('user_lesson_starts_user_lesson_idx').on(table.userId, table.lessonId)],
+)
+
 export const quizzes = pgTable('quizzes', {
   id: serial('id').primaryKey(),
   lessonId: integer('lesson_id')

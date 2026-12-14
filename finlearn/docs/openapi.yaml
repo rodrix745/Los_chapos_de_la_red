@@ -271,6 +271,7 @@ paths:
     get:
       tags: [Learning (MVP)]
       summary: Obtener detalle de microlección (BR-09, BR-15)
+      description: Abrir una lección la registra como iniciada (`IN_PROGRESS`) hasta que se complete.
       parameters:
         - $ref: '#/components/parameters/LessonId'
       responses:
@@ -356,6 +357,67 @@ paths:
           $ref: '#/components/responses/NotFound'
         '422':
           $ref: '#/components/responses/UnprocessableEntity'
+
+  /quizzes/{quizId}/questions/{questionId}/check:
+    post:
+      tags: [Learning (MVP)]
+      summary: Comprobar una respuesta y recibir retroalimentación inmediata (HU 3.2, BR-10)
+      description: No guarda nada; solo un intento completo (`/quizzes/{quizId}/attempts`) cuenta para el historial y la EXP.
+      parameters:
+        - name: quizId
+          in: path
+          required: true
+          schema:
+            type: integer
+        - name: questionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [selected_option_id]
+              properties:
+                selected_option_id:
+                  type: integer
+      responses:
+        '200':
+          description: Resultado de la respuesta con su explicación.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/QuizAnswerCheck'
+        '400':
+          $ref: '#/components/responses/BadRequest'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/UnprocessableEntity'
+
+  /users/me/next-lesson:
+    get:
+      tags: [Learning (MVP)]
+      summary: Obtener la siguiente lección para continuar (HU 3.1)
+      description: |
+        Devuelve la lección abierta más reciente que no se ha completado; si no hay ninguna,
+        la primera lección desbloqueada sin iniciar. `next_lesson` es `null` si no queda nada por estudiar.
+      responses:
+        '200':
+          description: Siguiente lección sugerida.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/NextLessonResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
 
   /users/me/progress:
     get:
@@ -1209,6 +1271,10 @@ components:
                 type: string
               order_index:
                 type: integer
+              lessons_total:
+                type: integer
+              lessons_completed:
+                type: integer
 
     LessonSummary:
       type: object
@@ -1220,24 +1286,84 @@ components:
         prerequisite_lesson_id:
           type: integer
           nullable: true
+        estimated_minutes:
+          type: integer
         is_locked:
           type: boolean
         is_completed:
           type: boolean
+        progress_status:
+          type: string
+          enum: [NOT_STARTED, IN_PROGRESS, COMPLETED]
 
     LessonDetail:
       type: object
       properties:
         id:
           type: integer
+        module_id:
+          type: integer
+        module_title:
+          type: string
+        path_title:
+          type: string
         title:
           type: string
         content_markdown:
           type: string
         estimated_minutes:
           type: integer
+        position_in_module:
+          type: integer
+        lessons_in_module:
+          type: integer
+        next_lesson_id:
+          type: integer
+          nullable: true
+        is_completed:
+          type: boolean
         has_quiz:
           type: boolean
+
+    NextLessonResponse:
+      type: object
+      properties:
+        next_lesson:
+          nullable: true
+          type: object
+          properties:
+            lesson_id:
+              type: integer
+            title:
+              type: string
+            estimated_minutes:
+              type: integer
+            module_id:
+              type: integer
+            module_title:
+              type: string
+            path_title:
+              type: string
+            position_in_module:
+              type: integer
+            lessons_in_module:
+              type: integer
+            progress_status:
+              type: string
+              enum: [NOT_STARTED, IN_PROGRESS]
+
+    QuizAnswerCheck:
+      type: object
+      properties:
+        question_id:
+          type: integer
+        is_correct:
+          type: boolean
+        correct_option_id:
+          type: integer
+          nullable: true
+        explanation:
+          type: string
 
     LessonProgressResponse:
       type: object
@@ -1249,6 +1375,9 @@ components:
         completed_at:
           type: string
           format: date-time
+        xp_awarded:
+          type: integer
+          description: EXP ganada por esta llamada; 0 si la lección ya estaba completada (BR-12).
 
     Quiz:
       type: object
@@ -1302,8 +1431,17 @@ components:
         score_percentage:
           type: number
           format: float
+        passing_score:
+          type: integer
+        correct_count:
+          type: integer
+        total_questions:
+          type: integer
         passed:
           type: boolean
+        xp_awarded:
+          type: integer
+          description: EXP ganada; solo el primer intento aprobado de cada quiz la otorga (BR-12).
         completed_at:
           type: string
           format: date-time
