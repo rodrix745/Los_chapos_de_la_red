@@ -125,9 +125,17 @@ async function apiRequest<T>(
 
   if (!response.ok) {
     const errObj = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>;
+    // 400 validation errors come as { errors: { field: message } }.
+    const fieldMessages =
+      errObj.errors && typeof errObj.errors === 'object'
+        ? Object.values(errObj.errors as Record<string, unknown>)
+            .filter((v): v is string => typeof v === 'string')
+            .join(' ')
+        : '';
     const msg =
       (typeof errObj.message === 'string' && errObj.message) ||
       (typeof errObj.error === 'string' && errObj.error) ||
+      fieldMessages ||
       `Error HTTP ${response.status}`;
     throw new ApiError(msg, response.status, raw);
   }
@@ -234,40 +242,40 @@ interface QuizAttemptResult {
 }
 
 interface DistributionRule {
-  id: string;
+  id: number | string;
   name: string;
   needs_pct: number;
   wants_pct: number;
   savings_pct: number;
 }
 
-interface BudgetDraftItem {
+type BudgetBucket = 'NEEDS' | 'WANTS' | 'SAVINGS';
+
+interface ExpenseCategory {
+  id: number;
   name: string;
-  bucket: 'NEEDS' | 'WANTS' | 'SAVINGS';
-  amount_cop: number;
+  bucket: BudgetBucket;
 }
 
+// Shape returned by POST/GET /budgets (server/modules/budgets/handlers.js).
 interface BudgetRecord {
-  id: string;
-  month: number;
-  year: number;
+  budget_id: number;
+  month: string; // YYYY-MM
   monthly_income_cop: number;
-  rule_id?: string;
-  needs_allocated_cop?: number;
-  wants_allocated_cop?: number;
-  savings_allocated_cop?: number;
-  needs_spent_cop?: number;
-  wants_spent_cop?: number;
-  savings_spent_cop?: number;
-  alerts?: string[];
-  items?: BudgetDraftItem[];
+  rule_applied?: DistributionRule;
+  savings_goal_cop?: number | null;
+  total_fixed_expenses_cop?: number;
+  has_deficit?: boolean;
 }
 
+// Shape returned by POST/GET /budgets/:budgetId/ai-explanation.
 interface AiExplanation {
+  budget_id?: number;
   source: 'EXTERNAL_AI' | 'LOCAL_FALLBACK' | string;
+  fallback_used?: boolean;
   summary: string;
   recommendations: string[];
-  created_at?: string;
+  generated_at?: string;
 }
 
 interface SimulationScenario {
@@ -2303,8 +2311,10 @@ function BudgetExperienceView({
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
   const now = new Date();
+  const currentMonthKey = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
   const [viewStep, setViewStep] = useState<'form' | 'result'>('form');
   const [rules, setRules] = useState<DistributionRule[]>([]);
+  const [categories, setCategories] = useState<ExpenseCategory[]>([]);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
 
   const [incomeCop, setIncomeCop] = useState<number>(2000000);
@@ -2319,6 +2329,8 @@ function BudgetExperienceView({
   const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
   const [saving, setSaving] = useState<boolean>(false);
   const [aiLoading, setAiLoading] = useState<boolean>(false);
+  // BR-37: the AI request is only sent after explicit consent.
+  const [aiConsent, setAiConsent] = useState<boolean>(false);
 
   const cardSurface = isDark
     ? 'bg-[#132113] border-[#243824]'
@@ -2333,16 +2345,19 @@ function BudgetExperienceView({
     Promise.all([
       apiRequest<DistributionRule[] | { items: DistributionRule[] }>('/distribution-rules'),
       apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets'),
+      apiRequest<ExpenseCategory[] | { items: ExpenseCategory[] }>('/expense-categories'),
     ])
-      .then(([rulesRes, budgetsRes]) => {
+      .then(([rulesRes, budgetsRes, categoriesRes]) => {
         if (cancelled) return;
         const rList = Array.isArray(rulesRes) ? rulesRes : rulesRes.items || [];
         const bList = Array.isArray(budgetsRes) ? budgetsRes : budgetsRes.items || [];
+        const cList = Array.isArray(categoriesRes) ? categoriesRes : categoriesRes.items || [];
         setRules(rList);
         if (rList.length > 0) {
-          setRuleId((prev) => prev || rList[0].id);
+          setRuleId((prev) => prev || String(rList[0].id));
         }
         setBudgets(bList);
+        setCategories(cList);
       })
       .catch((err) => {
         if (!cancelled) {
@@ -2356,7 +2371,7 @@ function BudgetExperienceView({
 
   const activeRule = useMemo<DistributionRule>(() => {
     return (
-      rules.find((r) => r.id === ruleId) || {
+      rules.find((r) => String(r.id) === ruleId) || {
         id: ruleId || 'default',
         name: '50 / 30 / 20',
         needs_pct: 50,
@@ -2372,104 +2387,114 @@ function BudgetExperienceView({
   const wantsTarget = Math.round((incomeCop * activeRule.wants_pct) / 100);
   const savingsTarget = Math.round((incomeCop * activeRule.savings_pct) / 100);
 
+  // Picks the seeded expense category that best matches a form field (BR-18).
+  const findCategoryId = (bucket: BudgetBucket, keywords: string[]): number | null => {
+    const inBucket = categories.filter((c) => c.bucket === bucket);
+    const match = inBucket.find((c) =>
+      keywords.some((k) => c.name.toLowerCase().includes(k.toLowerCase()))
+    );
+    return (match || inBucket[0])?.id ?? null;
+  };
+
+  // Body for POST /budgets, matching the server contract (handlers.js createBudget).
+  const buildBudgetPayload = () => {
+    const ruleNumericId = Number(activeRule.id);
+    if (!Number.isInteger(ruleNumericId) || ruleNumericId <= 0) {
+      throw new Error('No hay reglas de distribución publicadas. Pide a un administrador que publique una.');
+    }
+
+    const fields: Array<{ name: string; bucket: BudgetBucket; keywords: string[]; amount: number }> = [
+      { name: 'Arriendo', bucket: 'NEEDS', keywords: ['arriendo', 'vivienda'], amount: rentCop },
+      { name: 'Transporte', bucket: 'NEEDS', keywords: ['transporte'], amount: transportCop },
+      { name: 'Servicios', bucket: 'NEEDS', keywords: ['servicios'], amount: utilitiesCop },
+      { name: 'Deseos y entretenimiento', bucket: 'WANTS', keywords: ['entretenimiento'], amount: wantsCop },
+    ];
+
+    const fixedExpenses = fields
+      .map((f) => ({ ...f, amount: Math.round(Number(f.amount) || 0) }))
+      .filter((f) => f.amount > 0)
+      .map((f) => {
+        const categoryId = findCategoryId(f.bucket, f.keywords);
+        if (categoryId === null) {
+          throw new Error('No hay categorías de gasto configuradas. Ejecuta el seed del servidor (pnpm db:seed).');
+        }
+        return { category_id: categoryId, name: f.name, amount_cop: f.amount };
+      });
+
+    const savingsGoal = Math.round(Number(savingsGoalCop) || 0);
+    return {
+      month: currentMonthKey,
+      monthly_income_cop: Math.round(Number(incomeCop) || 0),
+      distribution_rule_id: ruleNumericId,
+      savings_goal_cop: savingsGoal > 0 ? savingsGoal : null,
+      fixed_expenses: fixedExpenses,
+    };
+  };
+
+  const refreshBudgets = () => {
+    apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
+      .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
+      .catch(() => {});
+  };
+
+  const createBudgetFromForm = async () => {
+    const created = await apiRequest<BudgetRecord>('/budgets', {
+      method: 'POST',
+      body: JSON.stringify(buildBudgetPayload()),
+    });
+    setSavedBudget(created);
+    refreshBudgets();
+    return created;
+  };
+
   const handleSavePlan = async () => {
+    if (savedBudget) {
+      notify('ok', 'Este plan ya está guardado.');
+      return;
+    }
     setSaving(true);
     try {
-      const safeIncome = Math.max(1, Math.round(Number(incomeCop) || 0));
-      const safeRent = Math.max(0, Math.round(Number(rentCop) || 0));
-      const safeTransport = Math.max(0, Math.round(Number(transportCop) || 0));
-      const safeUtilities = Math.max(0, Math.round(Number(utilitiesCop) || 0));
-      const safeWants = Math.max(0, Math.round(Number(wantsCop) || 0));
-      const safeSavings = Math.max(0, Math.round(Number(savingsGoalCop) || 0));
-
-      const items: BudgetDraftItem[] = [
-        { name: 'Arriendo', bucket: 'NEEDS', amount_cop: safeRent },
-        { name: 'Transporte', bucket: 'NEEDS', amount_cop: safeTransport },
-        { name: 'Servicios', bucket: 'NEEDS', amount_cop: safeUtilities },
-      ];
-      if (safeWants > 0) {
-        items.push({ name: 'Deseos y entretenimiento', bucket: 'WANTS', amount_cop: safeWants });
-      }
-      if (safeSavings > 0) {
-        items.push({ name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: safeSavings });
-      }
-
-      const created = await apiRequest<BudgetRecord>('/budgets', {
-        method: 'POST',
-        body: JSON.stringify({
-          month: now.getMonth() + 1,
-          year: now.getFullYear(),
-          monthly_income_cop: safeIncome,
-          ...(activeRule.id !== 'default' ? { rule_id: activeRule.id } : {}),
-          items,
-        }),
-      });
-      setSavedBudget(created);
-      notify('ok', '¡Plan de presupuesto guardado en PostgreSQL!');
-      apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
-        .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
-        .catch(() => {});
+      await createBudgetFromForm();
+      notify('ok', '¡Plan de presupuesto guardado!');
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) {
-        const existing = budgets.find(
-          (b) => b.month === now.getMonth() + 1 && b.year === now.getFullYear()
-        );
-        if (existing) {
-          setSavedBudget(existing);
-        }
-        notify('err', 'Ya tienes un presupuesto guardado para este mes. Puedes analizarlo con IA.');
-      } else {
-        notify(
-          'err',
-          err instanceof Error ? err.message : 'No se pudo guardar el plan de presupuesto.'
-        );
-      }
+      notify('err', err instanceof Error ? err.message : 'No se pudo guardar el plan de presupuesto.');
     } finally {
       setSaving(false);
     }
   };
 
   const handleAnalyzeWithAi = async () => {
-    const currentMonth = now.getMonth() + 1;
-    const currentYear = now.getFullYear();
-    let targetBudget =
-      savedBudget ||
-      budgets.find((b) => b.month === currentMonth && b.year === currentYear) ||
-      budgets[0] ||
-      null;
+    if (!aiConsent) {
+      notify('err', 'Marca la casilla de autorización para enviar los totales de tu plan a la IA.');
+      return;
+    }
     setAiLoading(true);
     try {
-      if (!targetBudget) {
-        const created = await apiRequest<BudgetRecord>('/budgets', {
-          method: 'POST',
-          body: JSON.stringify({
-            month: currentMonth,
-            year: currentYear,
-            monthly_income_cop: Math.round(incomeCop),
-            ...(activeRule.id !== 'default' ? { rule_id: activeRule.id } : {}),
-            items: [
-              { name: 'Arriendo', bucket: 'NEEDS', amount_cop: Math.round(rentCop) },
-              { name: 'Transporte', bucket: 'NEEDS', amount_cop: Math.round(transportCop) },
-              { name: 'Servicios', bucket: 'NEEDS', amount_cop: Math.round(utilitiesCop) },
-              { name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: Math.round(savingsGoalCop) },
-            ],
-          }),
-        });
-        targetBudget = created;
-        setSavedBudget(created);
-      }
-
+      // HU 5.2: the plan must be saved first; save it now if it isn't yet.
+      const targetBudget = savedBudget ?? (await createBudgetFromForm());
       const aiRes = await apiRequest<AiExplanation>(
-        `/budgets/${targetBudget.id}/ai-explanation`,
-        { method: 'POST' }
+        `/budgets/${targetBudget.budget_id}/ai-explanation`,
+        { method: 'POST', body: JSON.stringify({ consent_granted: true }) }
       );
       setAiExplanation(aiRes);
-      notify('ok', `Análisis IA generado (${aiRes.source}).`);
+      notify(
+        'ok',
+        aiRes.source === 'EXTERNAL_AI'
+          ? 'Explicación generada por IA.'
+          : 'La IA no está disponible; te mostramos una explicación básica.'
+      );
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'No se pudo generar el análisis con IA.');
     } finally {
       setAiLoading(false);
     }
+  };
+
+  // A new calculation is a new plan: forget the previously saved one and its explanation.
+  const handleCalculate = () => {
+    setSavedBudget(null);
+    setAiExplanation(null);
+    setViewStep('result');
   };
 
   // --- PANTALLA RESULTADO ---
@@ -2653,15 +2678,34 @@ function BudgetExperienceView({
               </div>
             </div>
 
+            {/* Consentimiento explícito para la IA (BR-37, RNF-05) */}
+            <label
+              className={`flex items-start gap-3 rounded-2xl p-4 text-xs leading-relaxed cursor-pointer ${
+                isDark ? 'bg-[#101C10] text-[#C9D6C9]' : 'bg-[#F4F6EF] text-[#273427]'
+              }`}
+            >
+              <input
+                type="checkbox"
+                checked={aiConsent}
+                onChange={(e) => setAiConsent(e.target.checked)}
+                className="mt-0.5 h-4 w-4 shrink-0 accent-[#65A30D]"
+              />
+              <span>
+                Autorizo a FinLearn a enviar los totales de mi plan (ingreso, porcentajes y montos por
+                categoría) a un servicio de IA externo. Nunca se envían mi nombre, mi correo ni los
+                nombres de mis gastos.
+              </span>
+            </label>
+
             {/* Botones de Acción + Análisis IA (HU 5.2) */}
             <div className="flex flex-wrap items-center gap-3">
               <button
                 type="button"
-                disabled={saving}
+                disabled={saving || savedBudget !== null}
                 onClick={handleSavePlan}
                 className="px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
               >
-                {saving ? 'Guardando...' : 'Guardar mi plan'}
+                {saving ? 'Guardando...' : savedBudget ? 'Plan guardado ✓' : 'Guardar mi plan'}
               </button>
 
               <button
@@ -2678,9 +2722,10 @@ function BudgetExperienceView({
 
               <button
                 type="button"
-                disabled={aiLoading}
+                disabled={aiLoading || !aiConsent}
                 onClick={handleAnalyzeWithAi}
-                className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                title={aiConsent ? undefined : 'Marca la casilla de autorización primero'}
+                className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isDark
                     ? 'bg-[#1E3B1E] hover:bg-[#274d27] text-[#98E665] border border-[#386638]'
                     : 'bg-[#122612] hover:bg-[#1e3d1e] text-white'
@@ -2689,15 +2734,31 @@ function BudgetExperienceView({
                 {aiLoading ? 'Analizando con IA...' : 'Explicar con IA ✨'}
               </button>
             </div>
+            {!aiConsent && (
+              <p className={`text-[11px] ${subText}`}>
+                Para usar "Explicar con IA" marca primero la casilla de autorización.
+              </p>
+            )}
+            {aiLoading && (
+              <p className={`text-[11px] ${subText}`} role="status">
+                Esto puede tardar hasta 10 segundos.
+              </p>
+            )}
 
             {/* Resultado de Explicación IA (HU 5.2) */}
             {aiExplanation && (
               <div className="p-5 rounded-2xl bg-[#101C10] border border-[#2C462C] text-[#F3F6F1] space-y-3 text-xs">
                 <div className="flex items-center justify-between">
                   <span className="font-extrabold uppercase tracking-wider text-[#98E665]">
-                    Análisis Financiero IA ({aiExplanation.source})
+                    {aiExplanation.source === 'EXTERNAL_AI' ? 'Generado por IA ✨' : 'Explicación básica'}
                   </span>
                 </div>
+                {aiExplanation.source !== 'EXTERNAL_AI' && (
+                  <p className="text-slate-400">
+                    El servicio de IA no está disponible en este momento, así que esta explicación se
+                    generó con las reglas de FinLearn. El cálculo de tu plan no cambia.
+                  </p>
+                )}
                 <p className="leading-relaxed text-slate-200">{aiExplanation.summary}</p>
                 {aiExplanation.recommendations?.length > 0 && (
                   <ul className="space-y-1.5 text-slate-300">
@@ -2854,7 +2915,7 @@ function BudgetExperienceView({
 
           <button
             type="button"
-            onClick={() => setViewStep('result')}
+            onClick={handleCalculate}
             className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
           >
             Calcular mi presupuesto →
@@ -2890,12 +2951,18 @@ function BudgetExperienceView({
               </h4>
               {budgets.map((b) => (
                 <button
-                  key={b.id}
+                  key={b.budget_id}
                   type="button"
                   onClick={() => {
                     setIncomeCop(b.monthly_income_cop);
+                    if (b.rule_applied) setRuleId(String(b.rule_applied.id));
                     setSavedBudget(b);
+                    setAiExplanation(null);
                     setViewStep('result');
+                    // Show the last stored explanation without calling the AI again.
+                    apiRequest<AiExplanation>(`/budgets/${b.budget_id}/ai-explanation`)
+                      .then(setAiExplanation)
+                      .catch(() => {});
                   }}
                   className={`w-full text-left p-3 rounded-2xl border hover:border-[#98E665] text-xs flex items-center justify-between cursor-pointer ${
                     isDark
@@ -2904,7 +2971,7 @@ function BudgetExperienceView({
                   }`}
                 >
                   <span className="font-bold">
-                    Mes {b.month < 10 ? `0${b.month}` : b.month}/{b.year}
+                    Mes {b.month}
                   </span>
                   <span
                     className={`font-extrabold ${

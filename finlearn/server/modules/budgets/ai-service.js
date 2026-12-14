@@ -138,6 +138,12 @@ function parseChatCompletionsContent(rawJson) {
   }
 }
 
+// Logs why the external AI was not used, so misconfiguration (wrong key, model or URL)
+// or timeouts are visible in the server logs. Never logs the API key or the payload.
+function logFallback(reason) {
+  console.warn(`[ai-explanation] using local fallback: ${reason}`)
+}
+
 export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
   const anonymizedPayload = buildAnonymizedBudgetPayload(budgetRow, ruleRow)
   const aiUrl = process.env.AI_EXPLANATION_URL?.trim()
@@ -146,6 +152,7 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
   const model = process.env.AI_EXPLANATION_MODEL?.trim()
 
   if (!aiUrl) {
+    logFallback('AI_EXPLANATION_URL is not set')
     return buildDeterministicFallbackExplanation(anonymizedPayload)
   }
 
@@ -174,6 +181,8 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
     })
 
     if (!response.ok) {
+      const detail = (await response.text().catch(() => '')).slice(0, 300)
+      logFallback(`provider responded HTTP ${response.status} ${detail}`)
       return buildDeterministicFallbackExplanation(anonymizedPayload)
     }
 
@@ -182,6 +191,7 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
       model ? parseChatCompletionsContent(rawJson) : rawJson,
     )
     if (!parsed.success) {
+      logFallback('provider response does not match { summary, recommendations }')
       return buildDeterministicFallbackExplanation(anonymizedPayload)
     }
 
@@ -191,7 +201,12 @@ export async function generateBudgetAiExplanation(budgetRow, ruleRow) {
       summary: parsed.data.summary,
       recommendations: parsed.data.recommendations,
     }
-  } catch {
+  } catch (error) {
+    logFallback(
+      error?.name === 'TimeoutError'
+        ? `no response within ${timeoutMs} ms (AI_EXPLANATION_TIMEOUT_MS)`
+        : `request failed: ${error?.message ?? error}`,
+    )
     return buildDeterministicFallbackExplanation(anonymizedPayload)
   }
 }
