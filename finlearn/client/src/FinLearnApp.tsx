@@ -1,3 +1,5 @@
+import { BudgetDistributionChart, type BudgetAllocation } from './modules/budget/components/BudgetDistributionChart';
+import './modules/budget/components/budget-preview.css';
 import type { Budget as BudgetRecord, DistributionRule, ExpenseCategory } from './modules/budget/services/budget-service';
 import { finlearnLogo, paintAtlas } from './assets';
 import { Markdown } from './modules/learn/components/Markdown';
@@ -325,129 +327,18 @@ const RUNTIME_ASSETS = {
   ...getRuntimeAssetOverrides(),
 };
 
-/**
- * Textura pictórica en tonos amarillo-lima-verde bosque
- */
-function LimePaintTexture({ className = '' }: { className?: string }) {
-  const [imgFailed, setImgFailed] = useState(false);
+function PaintTexture({ variant, className = '' }: { variant: 'lime' | 'ocean'; className?: string }) {
+  const source = variant === 'lime' ? RUNTIME_ASSETS.limeTextureUrl : RUNTIME_ASSETS.oceanTextureUrl;
 
-  if (RUNTIME_ASSETS.limeTextureUrl && !imgFailed) {
-    return (
-      <img
-        src={RUNTIME_ASSETS.limeTextureUrl}
-        style={RUNTIME_ASSETS.limeTextureUrl === paintAtlas
-          ? { width: '300%', maxWidth: 'none', left: '-200%', objectFit: 'fill' }
-          : undefined}
-        alt=""
-        aria-hidden="true"
-        onError={() => setImgFailed(true)}
-        className={`object-cover pointer-events-none ${className}`}
-      />
-    );
-  }
   return (
-    <svg
-      viewBox="0 0 600 600"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`pointer-events-none ${className}`}
-    >
-      <defs>
-        <linearGradient id="fl-lime-base" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#D9F99D" />
-          <stop offset="45%" stopColor="#FDE047" />
-          <stop offset="100%" stopColor="#65A30D" />
-        </linearGradient>
-        <radialGradient id="fl-lime-glow" cx="30%" cy="35%" r="65%">
-          <stop offset="0%" stopColor="#FEF9C3" stopOpacity="0.85" />
-          <stop offset="60%" stopColor="#A3E635" stopOpacity="0.45" />
-          <stop offset="100%" stopColor="#15803D" stopOpacity="0.3" />
-        </radialGradient>
-      </defs>
-      <rect width="600" height="600" fill="url(#fl-lime-base)" />
-      <rect width="600" height="600" fill="url(#fl-lime-glow)" />
-      <path
-        d="M-50 180C110 90 270 310 650 140L650 380C320 510 140 310 -50 430Z"
-        fill="#EAB308"
-        opacity="0.38"
-      />
-      <path
-        d="M-30 390C190 290 380 510 640 330L640 620L-30 620Z"
-        fill="#4D7C0F"
-        opacity="0.34"
-      />
-      <path
-        d="M80 -20C210 140 120 340 310 620L170 620C20 380 90 160 -20 -20Z"
-        fill="#ECFCCB"
-        opacity="0.45"
-      />
-    </svg>
+    <span className={`fl-paint-texture ${className}`} data-paint={variant} aria-hidden="true">
+      {source && source !== paintAtlas && (
+        <img src={source} alt="" onError={(event) => { event.currentTarget.hidden = true; }} />
+      )}
+    </span>
   );
 }
 
-/**
- * Textura pictórica en tonos azul-turquesa-esmeralda oceánico
- */
-function OceanPaintTexture({ className = '' }: { className?: string }) {
-  const [imgFailed, setImgFailed] = useState(false);
-
-  if (RUNTIME_ASSETS.oceanTextureUrl && !imgFailed) {
-    return (
-      <img
-        src={RUNTIME_ASSETS.oceanTextureUrl}
-        style={RUNTIME_ASSETS.oceanTextureUrl === paintAtlas
-          ? { width: '300%', maxWidth: 'none', left: '-100%', objectFit: 'fill' }
-          : undefined}
-        alt=""
-        aria-hidden="true"
-        onError={() => setImgFailed(true)}
-        className={`object-cover pointer-events-none ${className}`}
-      />
-    );
-  }
-  return (
-    <svg
-      viewBox="0 0 600 600"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`pointer-events-none ${className}`}
-    >
-      <defs>
-        <linearGradient id="fl-ocean-base" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#A5F3FC" />
-          <stop offset="48%" stopColor="#0284C7" />
-          <stop offset="100%" stopColor="#047857" />
-        </linearGradient>
-        <radialGradient id="fl-ocean-swirl" cx="65%" cy="30%" r="70%">
-          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.8" />
-          <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.4" />
-          <stop offset="100%" stopColor="#064E3B" stopOpacity="0.45" />
-        </radialGradient>
-      </defs>
-      <rect width="600" height="600" fill="url(#fl-ocean-base)" />
-      <rect width="600" height="600" fill="url(#fl-ocean-swirl)" />
-      <path
-        d="M-40 120C160 220 320 40 640 190L640 430C330 270 150 480 -40 360Z"
-        fill="#0369A1"
-        opacity="0.42"
-      />
-      <path
-        d="M-20 410C180 310 390 520 630 370L630 620L-20 620Z"
-        fill="#10B981"
-        opacity="0.45"
-      />
-      <path
-        d="M360 -20C280 180 460 360 290 620L430 620C570 380 410 170 490 -20Z"
-        fill="#CFFAFE"
-        opacity="0.35"
-      />
-    </svg>
-  );
-}
-
-/**
- * Barra de progreso horizontal rellena con textura pictórica
- */
 function PainterlyProgressBar({
   percent,
   variant = 'ocean',
@@ -459,23 +350,18 @@ function PainterlyProgressBar({
   heightClass?: string;
   isDark?: boolean;
 }) {
-  const safePct = Math.max(0, Math.min(100, Math.round(percent)));
+  const fill = Math.max(0, Math.min(100, Math.round(percent)));
+
   return (
     <div
-      className={`w-full ${heightClass} rounded-full overflow-hidden ${
-        isDark ? 'bg-[#223422]' : 'bg-[#E3E6DC]'
-      }`}
+      className={`relative w-full ${heightClass} rounded-full overflow-hidden ${isDark ? 'bg-[#223422]' : 'bg-[#D9E3D4]'}`}
+      role="progressbar"
+      aria-label="Progreso"
+      aria-valuenow={fill}
     >
-      <div
-        className="fl-progress h-full relative overflow-hidden rounded-full" role="progressbar" aria-label="Progreso" aria-valuenow={safePct}
-        style={{ width: `${safePct}%` }}
-      >
-        {variant === 'ocean' ? (
-          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-        ) : (
-          <LimePaintTexture className="absolute inset-0 w-full h-full" />
-        )}
-      </div>
+      <span className="fl-progress" style={{ clipPath: `inset(0 ${100 - fill}% 0 0 round 999px)` }}>
+        <PaintTexture variant={variant} className="fl-paint-texture--progress" />
+      </span>
     </div>
   );
 }
@@ -506,7 +392,7 @@ function ParrotMascot({
         src={RUNTIME_ASSETS.mascotUrl}
         alt="Mascota FinLearn"
         onError={() => setImgFailed(true)}
-        className={`${className} object-contain drop-shadow-md select-none`}
+        className={`${className} mascot-outlined object-contain select-none`}
       />
     );
   }
@@ -514,7 +400,7 @@ function ParrotMascot({
   return (
     <svg
       viewBox="0 0 200 200"
-      className={`${className} drop-shadow-md select-none`}
+      className={`mascot-outlined ${className} select-none`}
       aria-label="Mascota FinLearn"
     >
       {/* Contorno blanco tipo sticker */}
@@ -601,7 +487,7 @@ function HomeHeroArtwork({ isDark }: { isDark: boolean }) {
         isDark ? 'border-[#2E4B2E]' : 'border-[#D7DFCA]'
       }`}
     >
-      <OceanPaintTexture className="absolute inset-0 w-full h-full opacity-90" />
+      <PaintTexture variant="ocean" className="opacity-90" />
 
       {/* Tarjeta flotante de crecimiento COP detrás de la mascota */}
       <svg
@@ -936,7 +822,7 @@ export function App() {
           </button>
 
           {/* Enlaces Centrales con Subrayado Verde Lima Activo */}
-          <nav aria-label="Principal" className="flex items-center gap-5 sm:gap-8 overflow-x-auto">
+          <nav aria-label="Principal" className="fl-primary-nav flex items-center gap-5 sm:gap-8 overflow-x-auto">
             {navLinks.map((item) => {
               const active = activeNav === item.key;
               return (
@@ -974,8 +860,8 @@ export function App() {
               title="Tu perfil, insignias y configuración"
               className="w-10 h-10 rounded-full relative overflow-hidden flex items-center justify-center font-extrabold text-xs text-[#122612] shadow-xs ring-2 ring-white/80 hover:scale-105 transition cursor-pointer"
             >
-              <LimePaintTexture className="absolute inset-0 w-full h-full" />
-              <span className="relative z-10">{initials}</span>
+              <PaintTexture variant="lime" />
+              <span className="fl-paint-label relative z-10 grid min-h-6 min-w-6 place-items-center">{initials}</span>
             </button>
           </div>
         </div>
@@ -1196,7 +1082,7 @@ function AuthPortal({
         <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
           {/* Tarjeta Izquierda con Textura Amarillo-Verde y Mascota */}
           <div className="fl-intro relative rounded-[28px] overflow-hidden p-6 sm:p-7 flex flex-col justify-between min-h-[520px] shadow-xs">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="lime" />
 
             {/* Caja Superior */}
             <div
@@ -1669,7 +1555,7 @@ function HomeDashboardView({
 
         {/* Columna Derecha (4 cols): Tarjeta Pictórica "Tu recorrido" */}
         <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-5 shadow-xs">
-          <LimePaintTexture className="absolute inset-0 w-full h-full" />
+          <PaintTexture variant="lime" />
 
           <div
             className={`relative z-10 rounded-3xl p-6 space-y-5 ${
@@ -2020,12 +1906,12 @@ function LearnExperienceView({
                 type="button"
                 disabled={!answers[question.id] || submitting || Boolean(quizResult)}
                 aria-busy={submitting} onClick={handleCheckQuiz}
-                className={`px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                className={`fl-quiz-submit px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
                   answers[question.id]
                     ? 'bg-[#98E665] hover:bg-[#89dc52] text-[#122612]'
                     : isDark
-                    ? 'bg-[#1E311E] text-[#6B7F6B] cursor-not-allowed'
-                    : 'bg-[#DCE2D5] text-[#6B766B] cursor-not-allowed'
+                    ? 'bg-[#293E2B] text-[#BCCBBC] cursor-not-allowed'
+                    : 'bg-[#E1E8DB] text-[#465843] cursor-not-allowed'
                 }`}
               >
                 {submitting
@@ -2054,7 +1940,7 @@ function LearnExperienceView({
 
           {/* Tarjeta Derecha Azul Oceánica */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="ocean" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -2118,7 +2004,7 @@ function LearnExperienceView({
             {/50\s*[/–-]\s*30\s*[/–-]\s*20/.test(lesson.title + lesson.content_markdown) && (
             <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="lime" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2133,7 +2019,7 @@ function LearnExperienceView({
               </div>
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="ocean" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2148,7 +2034,7 @@ function LearnExperienceView({
               </div>
 
               <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
-                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <PaintTexture variant="lime" />
                 <div
                   className={`relative z-10 rounded-2xl p-4 w-full ${
                     isDark ? 'bg-[#122012]/95 text-white' : 'bg-white text-[#122612]'
@@ -2182,7 +2068,7 @@ function LearnExperienceView({
 
           {/* Tarjeta Derecha Verde Lima: Un consejo a bordo */}
           <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="lime" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -2250,12 +2136,8 @@ function LearnExperienceView({
                   </h2>
 
                   <span className="relative overflow-hidden px-4 py-1.5 rounded-full text-xs font-extrabold text-[#122612]">
-                    {pct >= 100 ? (
-                      <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                    ) : (
-                      <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-                    )}
-                    <span className="relative z-10 bg-white/85 px-2 py-0.5 rounded-full">
+                    <PaintTexture variant={pct >= 100 ? 'lime' : 'ocean'} />
+                    <span className="fl-paint-label relative z-10 px-2 py-0.5">
                       {pct >= 100 ? '✓ Completada' : done ? '→ En progreso' : 'Por empezar'}
                     </span>
                   </span>
@@ -2280,12 +2162,8 @@ function LearnExperienceView({
                     >
                       <div>
                         <span className="relative inline-block overflow-hidden rounded-full px-3 py-1 text-[11px] font-extrabold text-[#122612] mb-3">
-                          {item.completed ? (
-                            <LimePaintTexture className="absolute inset-0 w-full h-full" />
-                          ) : (
-                            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
-                          )}
-                          <span className="relative z-10 bg-white/90 px-2 py-0.5 rounded-full">
+                          <PaintTexture variant={item.completed ? 'lime' : 'ocean'} />
+                          <span className="fl-paint-label relative z-10 px-2 py-0.5">
                             {item.completed ? '✓ Completada' : '○ Pendiente'}
                           </span>
                         </span>
@@ -2470,181 +2348,76 @@ function BudgetExperienceView({
 
   // --- PANTALLA RESULTADO ---
   if (viewStep === 'result') {
-    const needsFillPct =
-      needsTarget > 0 ? Math.min(100, Math.round((fixedNeedsTotal / needsTarget) * 100)) : 0;
-    const wantsFillPct =
-      wantsTarget > 0 ? Math.min(100, Math.round((wantsCop / wantsTarget) * 100)) : 0;
-    const savingsFillPct =
-      savingsTarget > 0 ? Math.min(100, Math.round((savingsGoalCop / savingsTarget) * 100)) : 0;
+    const allocations = [
+      {
+        bucket: 'needs',
+        label: 'Necesidades',
+        percentage: activeRule.needs_pct,
+        amount: needsTarget,
+        description: `Gastos fijos ${formatCOP(fixedNeedsTotal)} · Disponible ${formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}`,
+      },
+      {
+        bucket: 'wants',
+        label: 'Deseos',
+        percentage: activeRule.wants_pct,
+        amount: wantsTarget,
+        description: `Gastos fijos ${formatCOP(wantsCop)} · Disponible ${formatCOP(Math.max(0, wantsTarget - wantsCop))}`,
+      },
+      {
+        bucket: 'savings',
+        label: 'Ahorro',
+        percentage: activeRule.savings_pct,
+        amount: savingsTarget,
+        description: `Meta ${formatCOP(savingsGoalCop)} · ${savingsGoalCop >= savingsTarget ? 'Meta alcanzada' : 'Por debajo de la meta sugerida'}`,
+      },
+    ] satisfies Array<BudgetAllocation & { amount: number; description: string }>;
     const coversFixed = fixedNeedsTotal <= needsTarget && wantsCop <= wantsTarget && savingsGoalCop <= savingsTarget;
 
     return (
-      <div className="space-y-7">
+      <div className="budget-preview" data-theme={isDark ? 'dark' : 'light'}>
         <div>
-          <p
-            className={`text-[11px] font-bold uppercase tracking-[0.12em] mb-2 ${
-              isDark ? 'text-[#98E665]' : 'text-[#5A655A]'
-            }`}
-          >
-            MI PRESUPUESTO
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-extrabold tracking-tight">
-            Así se distribuye tu mes.
-          </h1>
-          <p className={`text-sm mt-2 ${subText}`}>
+          <p className="mb-4 text-[11px] font-bold uppercase tracking-[0.16em]">Mi presupuesto</p>
+          <h1 className="budget-preview__title">Así se distribuye tu mes.</h1>
+          <p className="budget-preview__subtitle">
             Ingreso mensual: {formatCOP(incomeCop)} · Regla {activeRule.needs_pct} /{' '}
             {activeRule.wants_pct} / {activeRule.savings_pct}
           </p>
         </div>
 
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
-          {/* Tarjeta Izquierda: Dona 100% + Desglose */}
-          <div className={`lg:col-span-5 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
-            <div className="relative w-52 h-52 mx-auto flex items-center justify-center">
-              <div
-                className="w-full h-full rounded-full"
-                style={{
-                  background: `conic-gradient(#15803D 0% ${activeRule.needs_pct}%, #0284C7 ${activeRule.needs_pct}% ${
-                    activeRule.needs_pct + activeRule.wants_pct
-                  }%, #A3E635 ${activeRule.needs_pct + activeRule.wants_pct}% 100%)`,
-                }}
-              />
-              <div
-                className={`absolute w-32 h-32 rounded-full flex flex-col items-center justify-center shadow-inner ${
-                  isDark ? 'bg-[#132113]' : 'bg-white'
-                }`}
-              >
-                <span className="text-3xl font-extrabold">100%</span>
-                <span className={`text-[11px] ${subText}`}>de tu ingreso</span>
-              </div>
-              {[
-                { pct: activeRule.needs_pct, start: 0 },
-                { pct: activeRule.wants_pct, start: activeRule.needs_pct },
-                { pct: activeRule.savings_pct, start: activeRule.needs_pct + activeRule.wants_pct },
-              ].map(({ pct, start }) => {
-                const angle = (start + pct / 2) * Math.PI / 50;
-                return pct > 0 && (
-                  <span key={start} className="absolute bg-white text-[#122612] px-1.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs"
-                    style={{ transform: `translate(${84 * Math.sin(angle)}px, ${-84 * Math.cos(angle)}px)` }}>
-                    {pct}%
-                  </span>
-                );
-              })}
+        <div className="budget-preview__layout">
+          <section className="budget-preview__card" aria-label="Distribución del presupuesto">
+            <BudgetDistributionChart allocations={allocations} />
+            <div className="budget-preview__mascot">
+              <ParrotMascot className="h-24 w-24 shrink-0" pose="flying" />
+              <p>Tu plan ya tiene un rumbo.</p>
             </div>
+          </section>
 
-            <div>
-              <h2 className="text-xl font-extrabold leading-tight">
-                Tu dinero,
-                <br />
-                con un propósito.
-              </h2>
+          <section className="budget-preview__card" aria-labelledby="budget-category-title">
+            <h2 id="budget-category-title" className="budget-preview__card-title">
+              Un vistazo a cada categoría
+            </h2>
+            <ul>
+              {allocations.map(({ bucket, label, percentage, amount, description }) => (
+                <li key={bucket} className="budget-preview__category">
+                  <div className="budget-preview__category-header">
+                    <h3>{label} · {percentage}%</h3>
+                    <strong>{formatCOP(amount)}</strong>
+                  </div>
+                  <div className="budget-preview__allocation" aria-hidden="true">
+                    <span
+                      className="fl-progress budget-allocation-paint"
+                      data-bucket={bucket}
+                      style={{ clipPath: `inset(0 ${100 - percentage}% 0 0 round 999px)` }}
+                    />
+                  </div>
+                  <p className="budget-preview__category-description">{description}</p>
+                </li>
+              ))}
+            </ul>
 
-              <div className="mt-4 space-y-2 text-xs font-bold">
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#EEF9E6] text-[#184418]">
-                    {activeRule.needs_pct}%
-                  </span>
-                  <span>Necesidades</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#075985]">
-                    {activeRule.wants_pct}%
-                  </span>
-                  <span>Deseos</span>
-                </div>
-                <div className="flex items-center gap-3">
-                  <span className="px-2.5 py-1 rounded-full bg-[#FEF9C3] text-[#854D0E]">
-                    {activeRule.savings_pct}%
-                  </span>
-                  <span>Ahorro</span>
-                </div>
-              </div>
-            </div>
-
-            <div className="flex items-center gap-3 pt-2">
-              <ParrotMascot className="w-20 h-20 shrink-0" pose="flying" />
-              <p className={`text-xs font-medium ${subText}`}>Tu plan ya tiene un rumbo.</p>
-            </div>
-          </div>
-
-          {/* Tarjeta Derecha: Un vistazo a cada categoría */}
-          <div className={`lg:col-span-7 border rounded-3xl p-7 space-y-6 ${cardSurface}`}>
-            <h2 className="text-xl font-extrabold">Un vistazo a cada categoría</h2>
-
-            {/* Categoría 1: Necesidades */}
-            <div
-              className={`space-y-2 pb-4 border-b ${
-                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">
-                  Necesidades · {activeRule.needs_pct}%
-                </span>
-                <span className="text-lg font-extrabold">{formatCOP(needsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={needsFillPct}
-                variant="lime"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Gastos fijos {formatCOP(fixedNeedsTotal)} · Disponible{' '}
-                {formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}
-              </p>
-            </div>
-
-            {/* Categoría 2: Deseos */}
-            <div
-              className={`space-y-2 pb-4 border-b ${
-                isDark ? 'border-[#243824]' : 'border-[#ECEEE6]'
-              }`}
-            >
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">Deseos · {activeRule.wants_pct}%</span>
-                <span className="text-lg font-extrabold">{formatCOP(wantsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={wantsFillPct}
-                variant="ocean"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Gastos registrados {formatCOP(wantsCop)} · Disponible{' '}
-                {formatCOP(Math.max(0, wantsTarget - wantsCop))}
-              </p>
-            </div>
-
-            {/* Categoría 3: Ahorro */}
-            <div className="space-y-2">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-extrabold">Ahorro · {activeRule.savings_pct}%</span>
-                <span className="text-lg font-extrabold">{formatCOP(savingsTarget)}</span>
-              </div>
-              <PainterlyProgressBar
-                percent={savingsFillPct}
-                variant="lime"
-                heightClass="h-2.5"
-                isDark={isDark}
-              />
-              <p className={`text-xs ${subText}`}>
-                Meta {formatCOP(savingsGoalCop)} ·{' '}
-                {savingsGoalCop >= savingsTarget
-                  ? 'Meta alcanzada'
-                  : 'Por debajo de la meta sugerida'}
-              </p>
-            </div>
-
-            {/* Banner Pictórico de Validación */}
-            <div className="relative rounded-2xl overflow-hidden p-3">
-              <LimePaintTexture className="absolute inset-0 w-full h-full" />
-              <div
-                className={`relative z-10 rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold ${
-                  isDark ? 'bg-[#122012]/95 text-[#F3F6F1]' : 'bg-white text-[#122612]'
-                }`}
-              >
+            <div className="budget-preview__banner budget-allocation-paint" data-bucket="savings">
+              <p>
                 {coversFixed
                   ? '✓ Tu plan cubre los gastos fijos registrados.'
                   : fixedNeedsTotal <= needsTarget
@@ -2652,31 +2425,19 @@ function BudgetExperienceView({
                   : `⚠ Tus gastos fijos superan el tope de Necesidades por ${formatCOP(
                       fixedNeedsTotal - needsTarget
                     )}.`}
-              </div>
+              </p>
             </div>
 
-            <label className="flex items-center gap-3 text-sm">
-              <input
-                type="checkbox"
-                checked={consent}
-                disabled={saving || aiLoading}
-                onChange={(event) => setConsent(event.target.checked)}
-              />
-              Autorizo a FinLearn a enviar únicamente los totales de este plan a un servicio de IA externo.
-            </label>
-            {aiLoading && <p className="text-xs" role="status">Generando explicación…</p>}
-
-            {/* Botones de Acción + Análisis IA (HU 5.2) */}
-            <div className="flex flex-wrap items-center gap-3">
+            <div className="budget-preview__actions">
               <button
                 type="button"
-                disabled={saving || aiLoading || Boolean(savedBudget)} aria-busy={saving}
+                disabled={saving || aiLoading || Boolean(savedBudget)}
+                aria-busy={saving}
                 onClick={handleSavePlan}
-                className="px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+                className="min-h-[52px] px-6 rounded-full bg-[#9FE870] hover:bg-[#89dc52] text-[#122612] font-bold text-sm cursor-pointer"
               >
                 {saving ? 'Guardando…' : savedBudget ? '✓ Plan guardado' : 'Guardar mi plan'}
               </button>
-
               <button
                 type="button"
                 disabled={saving || aiLoading}
@@ -2686,20 +2447,29 @@ function BudgetExperienceView({
                   setConsent(false);
                   setViewStep('form');
                 }}
-                className={`px-6 py-3 rounded-full border text-xs sm:text-sm font-extrabold transition cursor-pointer ${
-                  isDark
-                    ? 'border-[#335033] hover:border-[#98E665] text-white'
-                    : 'border-[#DCE0D5] hover:border-[#122612] text-[#122612]'
-                }`}
+                className="min-h-[52px] px-6 rounded-full border border-[var(--budget-line)] font-bold text-sm hover:border-current cursor-pointer"
               >
                 Modificar datos
               </button>
+            </div>
 
+            <div className="budget-preview__ai">
+              <label className="flex items-start gap-3 text-sm">
+                <input
+                  type="checkbox"
+                  checked={consent}
+                  disabled={saving || aiLoading}
+                  onChange={(event) => setConsent(event.target.checked)}
+                  className="mt-1 shrink-0"
+                />
+                Autorizo a FinLearn a enviar únicamente los totales de este plan a un servicio de IA externo.
+              </label>
               <button
                 type="button"
-                disabled={saving || aiLoading || !consent} aria-busy={aiLoading}
+                disabled={saving || aiLoading || !consent}
+                aria-busy={aiLoading}
                 onClick={handleAnalyzeWithAi}
-                className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                className={`px-5 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer disabled:opacity-50 disabled:cursor-not-allowed ${
                   isDark
                     ? 'bg-[#1E3B1E] hover:bg-[#274d27] text-[#98E665] border border-[#386638]'
                     : 'bg-[#122612] hover:bg-[#1e3d1e] text-white'
@@ -2707,8 +2477,8 @@ function BudgetExperienceView({
               >
                 {aiLoading ? 'Analizando con IA...' : 'Explicar con IA ✨'}
               </button>
+              {aiLoading && <p className="text-xs" role="status">Generando explicación…</p>}
             </div>
-
             {aiExplanation && (
               <div className="p-5 rounded-2xl bg-[#101C10] border border-[#2C462C] text-[#F3F6F1] space-y-3 text-xs">
                 <div className="flex items-center justify-between">
@@ -2730,10 +2500,10 @@ function BudgetExperienceView({
               </div>
             )}
 
-            <p className="text-[11px] text-[#7A857A]">
+            <p className="budget-preview__disclaimer">
               Simulación educativa. Los montos no representan movimientos reales de dinero.
             </p>
-          </div>
+          </section>
         </div>
       </div>
     );
@@ -2858,13 +2628,17 @@ function BudgetExperienceView({
 
           {/* Banner Pictórico Amarillo-Verde */}
           <div className="relative rounded-2xl overflow-hidden p-4">
-            <LimePaintTexture className="absolute inset-0 w-full h-full" />
-            <div className="relative z-10">
-              <p className="text-xs sm:text-sm font-extrabold text-[#122612]">
+            <PaintTexture variant="lime" />
+            <div
+              className={`relative z-10 rounded-xl px-3 py-2 ${
+                isDark ? 'bg-[#142615] text-[#F3F6F1]' : 'bg-[#F7FBF2] text-[#163300]'
+              }`}
+            >
+              <p className="text-xs sm:text-sm font-extrabold">
                 Necesidades {activeRule.needs_pct}% · Deseos {activeRule.wants_pct}% · Ahorro{' '}
                 {activeRule.savings_pct}%
               </p>
-              <p className="text-[11px] text-[#273427] mt-0.5">
+              <p className={`mt-1 text-xs ${isDark ? 'text-[#CCDCC9]' : 'text-[#465B3E]'}`}>
                 Tus gastos fijos se incluyen dentro de su categoría.
               </p>
             </div>
@@ -2891,7 +2665,7 @@ function BudgetExperienceView({
         {/* Tarjeta Derecha Azul Oceánica */}
         <div className="lg:col-span-4 space-y-5">
           <div className="relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
-            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <PaintTexture variant="ocean" />
             <div
               className={`relative z-10 rounded-3xl p-6 shadow-xs ${
                 isDark
@@ -3234,7 +3008,7 @@ function SimulatorDarkView({
 
         {/* Panel Derecho: Marco con Textura Azul Oceánica + Evento + Opciones */}
         <div className="lg:col-span-8 relative rounded-3xl overflow-hidden p-5 sm:p-6 flex flex-col justify-between">
-          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+          <PaintTexture variant="ocean" />
 
           {summary ? (
             <div className="relative z-10 bg-[#101C10]/95 border border-[#284228] rounded-3xl p-7 my-auto space-y-4 text-white">

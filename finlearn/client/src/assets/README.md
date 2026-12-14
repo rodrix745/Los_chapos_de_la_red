@@ -26,7 +26,7 @@ import { finlearnLogo, parrotPoses, paintAtlas } from "../../assets"
 
 Poses: `mascot-standing`, `mascot-perched`, `mascot-welcome`, `mascot-flight`, `mascot-guide`, `mascot-pointing`.
 
-Si la ilustración es decorativa, usa `aria-hidden="true"` en lugar de `role` y `aria-label`. La clase `mascot-outlined` agrega el borde blanco mediante el filtro SVG `#mascot-outline` que contiene `AuthLayout`. Si se reutiliza en otra pantalla, hay que incluir también ese filtro una sola vez en el árbol de la página.
+Si la ilustración es decorativa, usa `aria-hidden="true"` en lugar de `role` y `aria-label`. Las clases `finlearn-mascot` y `mascot-outlined` aplican el contorno con el filtro compartido `#mascot-outline` de `RootLayout`.
 
 ## Pinturas
 
