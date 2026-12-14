@@ -1986,16 +1986,23 @@ function BudgetExperienceView({
   const handleSavePlan = async () => {
     setSaving(true);
     try {
+      const safeIncome = Math.max(1, Math.round(Number(incomeCop) || 0));
+      const safeRent = Math.max(0, Math.round(Number(rentCop) || 0));
+      const safeTransport = Math.max(0, Math.round(Number(transportCop) || 0));
+      const safeUtilities = Math.max(0, Math.round(Number(utilitiesCop) || 0));
+      const safeWants = Math.max(0, Math.round(Number(wantsCop) || 0));
+      const safeSavings = Math.max(0, Math.round(Number(savingsGoalCop) || 0));
+
       const items: BudgetDraftItem[] = [
-        { name: 'Arriendo', bucket: 'NEEDS', amount_cop: Math.round(rentCop) },
-        { name: 'Transporte', bucket: 'NEEDS', amount_cop: Math.round(transportCop) },
-        { name: 'Servicios', bucket: 'NEEDS', amount_cop: Math.round(utilitiesCop) },
+        { name: 'Arriendo', bucket: 'NEEDS', amount_cop: safeRent },
+        { name: 'Transporte', bucket: 'NEEDS', amount_cop: safeTransport },
+        { name: 'Servicios', bucket: 'NEEDS', amount_cop: safeUtilities },
       ];
-      if (wantsCop > 0) {
-        items.push({ name: 'Deseos y entretenimiento', bucket: 'WANTS', amount_cop: Math.round(wantsCop) });
+      if (safeWants > 0) {
+        items.push({ name: 'Deseos y entretenimiento', bucket: 'WANTS', amount_cop: safeWants });
       }
-      if (savingsGoalCop > 0) {
-        items.push({ name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: Math.round(savingsGoalCop) });
+      if (safeSavings > 0) {
+        items.push({ name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: safeSavings });
       }
 
       const created = await apiRequest<BudgetRecord>('/budgets', {
@@ -2003,7 +2010,7 @@ function BudgetExperienceView({
         body: JSON.stringify({
           month: now.getMonth() + 1,
           year: now.getFullYear(),
-          monthly_income_cop: Math.round(incomeCop),
+          monthly_income_cop: safeIncome,
           ...(activeRule.id !== 'default' ? { rule_id: activeRule.id } : {}),
           items,
         }),
@@ -2014,7 +2021,20 @@ function BudgetExperienceView({
         .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
         .catch(() => {});
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo guardar el plan (verifica si ya existe este mes).');
+      if (err instanceof ApiError && err.status === 409) {
+        const existing = budgets.find(
+          (b) => b.month === now.getMonth() + 1 && b.year === now.getFullYear()
+        );
+        if (existing) {
+          setSavedBudget(existing);
+        }
+        notify('err', 'Ya tienes un presupuesto guardado para este mes. Puedes analizarlo con IA.');
+      } else {
+        notify(
+          'err',
+          err instanceof Error ? err.message : 'No se pudo guardar el plan de presupuesto.'
+        );
+      }
     } finally {
       setSaving(false);
     }
