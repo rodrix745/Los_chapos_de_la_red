@@ -109,7 +109,7 @@ a { color: inherit; text-underline-offset: 4px; }
 .budget-primary, .budget-secondary { min-height: 50px; padding: 12px 24px; border-radius: 999px; font-size: 14px; font-weight: 700; justify-self: start; }
 .budget-primary { border: 0; background: var(--finlearn-lime); color: var(--finlearn-ink); }
 .budget-primary:hover:not(:disabled) { background: #b1ef8a; }
-.budget-primary:disabled { background: #dce5d6; color: #465b3e; cursor: not-allowed; }
+.budget-primary:disabled, .budget-primary[aria-disabled="true"] { background: #dce5d6; color: #465b3e; cursor: not-allowed; }
 .budget-secondary { border: 1px solid var(--finlearn-line); background: white; color: var(--finlearn-ink); }
 .budget-secondary:hover { background: #edf4e7; }
 .budget-paint-banner { display: grid; gap: 4px; padding: 18px 22px; border-radius: 16px; background-image: linear-gradient(rgba(255, 255, 255, .72), rgba(255, 255, 255, .72)), var(--finlearn-paint); background-size: 100% 100%, 300% 100%; background-position: center, left center; }
@@ -188,4 +188,65 @@ a { color: inherit; text-underline-offset: 4px; }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { transition: none !important; scroll-behavior: auto !important; }
+}
+
+/* Learn: paths, lessons and quiz (HU 3.1, HU 3.2) */
+.learn-page { width: min(100%, 1248px); margin: auto; padding: 40px 24px 56px; }
+.learn-page > .auth-eyebrow { margin-bottom: 12px; }
+.learn-back { display: inline-block; margin-bottom: 20px; font-size: 13px; font-weight: 600; }
+.learn-card { background: white; border: 1px solid var(--finlearn-line); border-radius: 28px; padding: 28px; min-width: 0; display: grid; gap: 14px; align-content: start; }
+.learn-card > * { margin-top: 0; margin-bottom: 0; }
+.learn-path { margin-top: 36px; display: grid; gap: 12px; }
+.learn-path-title { font-size: 26px; font-weight: 750; letter-spacing: -0.8px; margin: 0; }
+.learn-grid { list-style: none; padding: 0; margin: 8px 0 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 20px; }
+.learn-module-head { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.learn-module-number { font-size: 13px; font-weight: 700; letter-spacing: 1.5px; color: var(--finlearn-muted); }
+.learn-module-title, .learn-lesson-title { font-size: 20px; font-weight: 750; letter-spacing: -0.5px; line-height: 1.25; margin: 0; }
+.learn-lesson.is-locked { background: #f7f8f2; }
+.learn-link { font-size: 14px; font-weight: 700; justify-self: start; }
+.learn-cta { text-decoration: none; display: inline-flex; align-items: center; }
+.learn-continue { background-image: linear-gradient(rgba(255, 255, 255, .78), rgba(255, 255, 255, .78)), var(--finlearn-paint); background-size: 100% 100%, 300% 100%; background-position: center, left center; }
+.learn-continue-title { font-size: 26px; font-weight: 750; letter-spacing: -0.8px; margin: 0; }
+.learn-badge { justify-self: start; display: inline-flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 700; padding: 5px 12px; border-radius: 999px; background: #edf4e7; color: var(--finlearn-ink); border: 1px solid #c8e7b2; }
+.learn-badge.is-completed { background: var(--finlearn-ink); color: white; border-color: var(--finlearn-ink); }
+.learn-badge.is-in-progress { background: #dff3f8; border-color: #b9e4ec; }
+.learn-badge.is-locked { background: #ecece6; border-color: #d4d6cc; color: #4d5348; }
+.learn-progress { height: 12px; border-radius: 999px; background: #dce5d6; overflow: hidden; }
+.learn-progress span { display: block; height: 100%; border-radius: inherit; background: #4cae4f; transition: width .2s; }
+.learn-prose { font-size: 16px; line-height: 1.7; color: var(--finlearn-ink); }
+.learn-prose h2 { font-size: 24px; font-weight: 750; letter-spacing: -0.7px; margin: 0 0 12px; }
+.learn-prose h3 { font-size: 20px; font-weight: 700; margin: 24px 0 8px; }
+.learn-prose h4 { font-size: 17px; font-weight: 700; margin: 20px 0 6px; }
+.learn-prose p { margin: 0 0 14px; }
+.learn-prose ul, .learn-prose ol { margin: 0 0 14px; padding-left: 24px; display: grid; gap: 8px; }
+.learn-prose ul { list-style: disc; }
+.learn-prose ol { list-style: decimal; }
+.learn-prose code { background: #edf4e7; border-radius: 6px; padding: 1px 6px; font-size: 14px; }
+.learn-prose blockquote { margin: 0 0 14px; padding: 4px 16px; border-left: 4px solid var(--finlearn-lime); color: var(--finlearn-muted); }
+.learn-prose img { max-width: 100%; height: auto; border-radius: 16px; }
+.learn-question { border: 0; padding: 0; margin: 0; min-width: 0; display: grid; gap: 12px; }
+.learn-question legend { font-size: 22px; font-weight: 750; letter-spacing: -0.6px; line-height: 1.3; padding: 0; margin-bottom: 14px; }
+.learn-option { display: flex; align-items: center; gap: 14px; padding: 16px 18px; border: 1px solid var(--finlearn-line); border-radius: 16px; background: #f7f8f2; font-size: 15px; cursor: pointer; }
+.learn-option:hover { background: #edf4e7; }
+.learn-option input { width: 20px; height: 20px; flex-shrink: 0; accent-color: #008d87; margin: 0; }
+.learn-option.is-picked { border-color: #008d87; background: #eaf6f5; }
+.learn-option.is-correct { border-color: #4cae4f; background: #edf7e4; }
+.learn-option.is-wrong { border-color: #a3322a; background: #fff0ed; }
+.learn-option-tag { margin-left: auto; font-size: 12px; white-space: nowrap; }
+.learn-feedback { border-radius: 16px; padding: 14px 18px; border: 1px solid; font-size: 14px; line-height: 1.6; }
+.learn-feedback p { margin: 4px 0 0; }
+.learn-feedback.is-correct { background: #edf7e4; border-color: #c8e7b2; }
+.learn-feedback.is-wrong { background: #fff0ed; border-color: #efc7c1; color: #8b2a23; }
+.learn-review-title { font-size: 22px; font-weight: 750; letter-spacing: -0.6px; margin: 8px 0 0; }
+.learn-review { list-style: none; padding: 0; display: grid; gap: 14px; margin: 0; }
+.learn-review li { padding: 14px 16px; border-radius: 16px; border: 1px solid var(--finlearn-line); display: grid; gap: 4px; }
+.learn-review li.is-correct { background: #f4faee; }
+.learn-review li.is-wrong { background: #fff6f4; }
+.learn-review p { margin: 0; font-size: 14px; line-height: 1.55; }
+.learn-review-prompt { font-weight: 700; }
+@media (max-width: 700px) {
+  .learn-page { padding: 28px 16px 40px; }
+  .learn-card { padding: 20px; border-radius: 22px; }
+  .learn-option { padding: 14px; }
+  .learn-option-tag { display: none; }
 }

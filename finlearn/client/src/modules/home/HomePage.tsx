@@ -28,6 +28,9 @@ export function HomePage() {
       <h1 className="text-2xl font-bold">
         Welcome, <span data-testid="nickname">{profile.nickname}</span>
       </h1>
+      <Link to="/learn" className="font-semibold text-lime-300 underline">
+        Start learning →
+      </Link>
       <Link to="/budget" className="font-semibold text-lime-300 underline">
         Plan my budget →
       </Link>
