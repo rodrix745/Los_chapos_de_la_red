@@ -59,6 +59,16 @@ function formatCOP(amount: number | undefined | null): string {
   }).format(safe);
 }
 
+function getInitials(nameOrEmail?: string): string {
+  if (!nameOrEmail) return 'FL';
+  const clean = nameOrEmail.split('@')[0].trim();
+  const parts = clean.split(/[\s._-]+/).filter(Boolean);
+  if (parts.length >= 2) {
+    return (parts[0][0] + parts[1][0]).toUpperCase();
+  }
+  return clean.slice(0, 2).toUpperCase();
+}
+
 class ApiError extends Error {
   status: number;
   details?: unknown;
@@ -95,7 +105,7 @@ async function apiRequest<T>(
     return {} as T;
   }
 
-  let raw: unknown = null;
+  let raw: unknown;
   try {
     raw = await response.json();
   } catch {
@@ -118,10 +128,11 @@ async function apiRequest<T>(
 }
 
 // ============================================================================
-// TIPOS DE DOMINIO (ALINEADOS CON OPENAPI 3.0.3)
+// TIPOS DE DOMINIO (ALINEADOS CON OPENAPI 3.0.3 Y MOCKUPS)
 // ============================================================================
 
-type TabKey = 'learn' | 'budgets' | 'simulator' | 'gamification' | 'profile' | 'admin';
+type MainNavKey = 'home' | 'learn' | 'budgets' | 'simulator';
+type DrawerTabKey = 'badges' | 'profile' | 'admin';
 
 interface UserProfile {
   id: string;
@@ -155,6 +166,7 @@ interface LessonSummary {
   id: string;
   title: string;
   summary?: string;
+  duration_minutes?: number;
   status?: string;
   xp_reward?: number;
   completed?: boolean;
@@ -263,6 +275,7 @@ interface SimulationChoiceOption {
   choice?: string;
   label: string;
   description?: string;
+  impacts?: string[];
 }
 
 interface SimulationState {
@@ -277,6 +290,7 @@ interface SimulationState {
   daily_event?: {
     title?: string;
     description?: string;
+    prompt?: string;
     options?: SimulationChoiceOption[];
   };
   last_feedback?: string;
@@ -293,12 +307,13 @@ interface SimulationSummary {
 }
 
 // ============================================================================
-// ACTIVOS VISUALES DE FINLEARN (COMPATIBLE CON ES2015 Y VITE)
+// ACTIVOS VISUALES DE LOS MOCKUPS (TEXTURAS PICTÓRICAS + MASCOTA STICKER)
 // ============================================================================
 
 interface FinLearnAssetOverrides {
   mascotUrl?: string;
-  textureUrl?: string;
+  limeTextureUrl?: string;
+  oceanTextureUrl?: string;
   brandUrl?: string;
 }
 
@@ -311,170 +326,249 @@ function getRuntimeAssetOverrides(): FinLearnAssetOverrides {
 }
 
 const RUNTIME_ASSETS = getRuntimeAssetOverrides();
-const REAL_MASCOT_URL = RUNTIME_ASSETS.mascotUrl || null;
-const REAL_TEXTURE_URL = RUNTIME_ASSETS.textureUrl || null;
-const REAL_BRAND_URL = RUNTIME_ASSETS.brandUrl || null;
 
-function ParrotMascotSVG({ className = 'w-36 h-36' }: { className?: string }) {
+/**
+ * Textura pictórica en tonos amarillo-lima-verde bosque (Mockups 01, 02, 03, 05, 07, 08)
+ */
+function LimePaintTexture({ className = '' }: { className?: string }) {
+  if (RUNTIME_ASSETS.limeTextureUrl) {
+    return (
+      <img
+        src={RUNTIME_ASSETS.limeTextureUrl}
+        alt=""
+        aria-hidden="true"
+        className={`object-cover pointer-events-none ${className}`}
+      />
+    );
+  }
   return (
     <svg
-      viewBox="0 0 180 200"
-      className={`${className} drop-shadow-md select-none`}
-      aria-label="Mascota FinLearn"
+      viewBox="0 0 600 600"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={`pointer-events-none ${className}`}
     >
-      {/* Contorno blanco tipo sticker */}
-      <g stroke="#FFFFFF" strokeWidth="10" strokeLinejoin="round" strokeLinecap="round">
-        <path d="M92 26C116 26 132 45 130 70C129 94 118 118 98 134L72 174L60 166L76 132C64 118 62 92 66 66C70 42 78 26 92 26Z" fill="#10B981" />
-        <polygon points="126,54 148,62 128,74" fill="#FDE68A" />
-      </g>
-      {/* Cola */}
-      <path d="M78 124L54 172L66 176L88 130Z" fill="#047857" />
-      <path d="M86 126L68 178L78 180L96 132Z" fill="#0EA5E9" />
-      {/* Cuerpo */}
+      <defs>
+        <linearGradient id="fl-lime-base" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#D9F99D" />
+          <stop offset="45%" stopColor="#FDE047" />
+          <stop offset="100%" stopColor="#65A30D" />
+        </linearGradient>
+        <radialGradient id="fl-lime-glow" cx="30%" cy="35%" r="65%">
+          <stop offset="0%" stopColor="#FEF9C3" stopOpacity="0.85" />
+          <stop offset="60%" stopColor="#A3E635" stopOpacity="0.45" />
+          <stop offset="100%" stopColor="#15803D" stopOpacity="0.3" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="600" fill="url(#fl-lime-base)" />
+      <rect width="600" height="600" fill="url(#fl-lime-glow)" />
       <path
-        d="M92 26C116 26 132 45 130 70C129 94 118 118 98 134C78 142 64 122 66 90C68 54 76 26 92 26Z"
-        fill="#10B981"
+        d="M-50 180C110 90 270 310 650 140L650 380C320 510 140 310 -50 430Z"
+        fill="#EAB308"
+        opacity="0.38"
       />
-      {/* Pecho amarillo-lima */}
       <path
-        d="M104 44C120 48 126 68 122 92C118 112 106 124 94 124C88 106 90 66 104 44Z"
-        fill="#BEF264"
+        d="M-30 390C190 290 380 510 640 330L640 620L-30 620Z"
+        fill="#4D7C0F"
+        opacity="0.34"
       />
-      {/* Ala */}
       <path
-        d="M84 68C100 66 110 82 104 106C98 122 82 126 74 112C68 98 72 70 84 68Z"
-        fill="#059669"
+        d="M80 -20C210 140 120 340 310 620L170 620C20 380 90 160 -20 -20Z"
+        fill="#ECFCCB"
+        opacity="0.45"
       />
-      {/* Pico */}
-      <path d="M126 52C138 52 146 58 146 65C140 68 132 68 125 65Z" fill="#FDE68A" />
-      <path d="M125 65C134 65 140 68 139 73C133 75 127 73 124 70Z" fill="#F59E0B" />
-      {/* Gafas de sol */}
-      <rect x="94" y="42" width="32" height="14" rx="6" fill="#0F172A" />
-      <line x1="82" y1="48" x2="95" y2="48" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
-      <line x1="100" y1="45" x2="108" y2="52" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" />
-      {/* Patas */}
-      <circle cx="96" cy="136" r="5" fill="#FDBA74" />
-      <circle cx="108" cy="136" r="5" fill="#FDBA74" />
     </svg>
   );
 }
 
-function BrandMascot({ className = 'w-36 h-36' }: { className?: string }) {
-  if (REAL_MASCOT_URL) {
+/**
+ * Textura pictórica en tonos azul-turquesa-esmeralda oceánico (Mockups 04, 06, 07, 08, 09)
+ */
+function OceanPaintTexture({ className = '' }: { className?: string }) {
+  if (RUNTIME_ASSETS.oceanTextureUrl) {
     return (
       <img
-        src={REAL_MASCOT_URL}
+        src={RUNTIME_ASSETS.oceanTextureUrl}
+        alt=""
+        aria-hidden="true"
+        className={`object-cover pointer-events-none ${className}`}
+      />
+    );
+  }
+  return (
+    <svg
+      viewBox="0 0 600 600"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+      className={`pointer-events-none ${className}`}
+    >
+      <defs>
+        <linearGradient id="fl-ocean-base" x1="0%" y1="0%" x2="100%" y2="100%">
+          <stop offset="0%" stopColor="#A5F3FC" />
+          <stop offset="48%" stopColor="#0284C7" />
+          <stop offset="100%" stopColor="#047857" />
+        </linearGradient>
+        <radialGradient id="fl-ocean-swirl" cx="65%" cy="30%" r="70%">
+          <stop offset="0%" stopColor="#E0F2FE" stopOpacity="0.8" />
+          <stop offset="55%" stopColor="#06B6D4" stopOpacity="0.4" />
+          <stop offset="100%" stopColor="#064E3B" stopOpacity="0.45" />
+        </radialGradient>
+      </defs>
+      <rect width="600" height="600" fill="url(#fl-ocean-base)" />
+      <rect width="600" height="600" fill="url(#fl-ocean-swirl)" />
+      <path
+        d="M-40 120C160 220 320 40 640 190L640 430C330 270 150 480 -40 360Z"
+        fill="#0369A1"
+        opacity="0.42"
+      />
+      <path
+        d="M-20 410C180 310 390 520 630 370L630 620L-20 620Z"
+        fill="#10B981"
+        opacity="0.45"
+      />
+      <path
+        d="M360 -20C280 180 460 360 290 620L430 620C570 380 410 170 490 -20Z"
+        fill="#CFFAFE"
+        opacity="0.35"
+      />
+    </svg>
+  );
+}
+
+/**
+ * Barra de progreso horizontal rellena con textura pictórica (Mockups 03, 04, 05, 06, 08, 09)
+ */
+function PainterlyProgressBar({
+  percent,
+  variant = 'ocean',
+  heightClass = 'h-2.5',
+  darkTrack = false,
+}: {
+  percent: number;
+  variant?: 'ocean' | 'lime';
+  heightClass?: string;
+  darkTrack?: boolean;
+}) {
+  const safePct = Math.max(4, Math.min(100, Math.round(percent)));
+  return (
+    <div
+      className={`w-full ${heightClass} rounded-full overflow-hidden ${
+        darkTrack ? 'bg-[#223422]' : 'bg-[#E3E6DC]'
+      }`}
+    >
+      <div
+        className="h-full relative overflow-hidden rounded-full transition-all duration-500"
+        style={{ width: `${safePct}%` }}
+      >
+        {variant === 'ocean' ? (
+          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+        ) : (
+          <LimePaintTexture className="absolute inset-0 w-full h-full" />
+        )}
+      </div>
+    </div>
+  );
+}
+
+/**
+ * Mascota Loro FinLearn con gafas de sol y contorno blanco tipo sticker
+ */
+function ParrotMascot({
+  className = 'w-36 h-36',
+  pose = 'standing',
+}: {
+  className?: string;
+  pose?: 'standing' | 'flying';
+}) {
+  if (RUNTIME_ASSETS.mascotUrl) {
+    return (
+      <img
+        src={RUNTIME_ASSETS.mascotUrl}
         alt="Mascota FinLearn"
         className={`${className} object-contain drop-shadow-md select-none`}
       />
     );
   }
-  return <ParrotMascotSVG className={className} />;
-}
 
-function TextureSurface({ className = '' }: { className?: string }) {
-  if (REAL_TEXTURE_URL) {
-    return (
-      <img
-        src={REAL_TEXTURE_URL}
-        alt=""
-        aria-hidden="true"
-        className={`absolute inset-0 w-full h-full object-cover pointer-events-none ${className}`}
-      />
-    );
-  }
   return (
     <svg
-      viewBox="0 0 600 800"
-      preserveAspectRatio="none"
-      aria-hidden="true"
-      className={`absolute inset-0 w-full h-full pointer-events-none ${className}`}
+      viewBox="0 0 200 200"
+      className={`${className} drop-shadow-md select-none`}
+      aria-label="Mascota FinLearn"
     >
-      <defs>
-        <linearGradient id="finlearn-paint-bg" x1="0%" y1="0%" x2="100%" y2="100%">
-          <stop offset="0%" stopColor="#FEF08A" />
-          <stop offset="50%" stopColor="#BEF264" />
-          <stop offset="100%" stopColor="#34D399" />
-        </linearGradient>
-      </defs>
-      <rect width="600" height="800" fill="url(#finlearn-paint-bg)" />
+      {/* Contorno blanco tipo sticker */}
+      <g stroke="#FFFFFF" strokeWidth="11" strokeLinejoin="round" strokeLinecap="round">
+        {pose === 'flying' && (
+          <>
+            <path d="M84 74C52 54 34 62 32 76C48 86 66 92 84 92Z" fill="#059669" />
+            <path d="M116 74C148 54 166 62 168 76C152 86 134 92 116 92Z" fill="#10B981" />
+          </>
+        )}
+        <path
+          d="M100 28C122 28 136 46 134 72C133 96 122 118 104 134L78 174L66 166L82 132C70 118 68 92 72 68C76 44 84 28 100 28Z"
+          fill="#10B981"
+        />
+        <polygon points="130,54 152,62 132,74" fill="#FDE68A" />
+      </g>
+
+      {/* Alas abiertas en pose flying */}
+      {pose === 'flying' && (
+        <>
+          <path d="M84 74C52 54 34 62 32 76C48 86 66 92 84 92Z" fill="#059669" />
+          <path d="M116 74C148 54 166 62 168 76C152 86 134 92 116 92Z" fill="#10B981" />
+        </>
+      )}
+
+      {/* Plumas de cola */}
+      <path d="M84 124L60 172L72 176L94 130Z" fill="#047857" />
+      <path d="M92 126L74 178L84 180L102 132Z" fill="#0284C7" />
+
+      {/* Cuerpo */}
       <path
-        d="M-60 220C120 140 280 340 660 180L660 520C340 640 160 440 -60 560Z"
-        fill="#FACC15"
-        opacity="0.45"
-      />
-      <path
-        d="M-40 460C180 380 360 580 640 420L640 820L-40 820Z"
+        d="M100 28C122 28 136 46 134 72C133 96 122 118 104 134C84 142 70 122 72 90C74 56 82 28 100 28Z"
         fill="#10B981"
-        opacity="0.32"
       />
+      {/* Pecho amarillo-lima */}
+      <path
+        d="M110 46C125 50 131 70 127 92C123 112 111 124 100 124C94 106 96 68 110 46Z"
+        fill="#BEF264"
+      />
+      {/* Ala plegada */}
+      {pose === 'standing' && (
+        <path
+          d="M90 68C106 66 116 82 110 106C104 122 88 126 80 112C74 98 78 70 90 68Z"
+          fill="#059669"
+        />
+      )}
+      {/* Pico */}
+      <path d="M130 52C142 52 150 58 150 65C144 68 136 68 129 65Z" fill="#FDE68A" />
+      <path d="M129 65C138 65 144 68 143 73C137 75 131 73 128 70Z" fill="#F59E0B" />
+      {/* Gafas de sol oscuras */}
+      <rect x="100" y="42" width="32" height="14" rx="6" fill="#0F172A" />
+      <line x1="88" y1="48" x2="101" y2="48" stroke="#0F172A" strokeWidth="3.5" strokeLinecap="round" />
+      <line x1="106" y1="45" x2="114" y2="52" stroke="#38BDF8" strokeWidth="2" strokeLinecap="round" />
+      {/* Patas */}
+      <circle cx="102" cy="136" r="5" fill="#FDBA74" />
+      <circle cx="114" cy="136" r="5" fill="#FDBA74" />
     </svg>
   );
 }
 
-function ScenarioIllustration({ index }: { index: number }) {
-  const variant = index % 3;
-  if (variant === 0) {
-    return (
-      <svg viewBox="0 0 120 72" className="w-full h-24 rounded-2xl bg-[#F3F8EC] p-2">
-        <circle cx="32" cy="22" r="9" fill="#FACC15" stroke="#CA8A04" strokeWidth="2" />
-        <text x="29" y="25" fontSize="9" fontWeight="bold" fill="#854D0E">$</text>
-        <ellipse cx="66" cy="42" rx="26" ry="18" fill="#10B981" />
-        <circle cx="88" cy="39" r="6" fill="#059669" />
-        <rect x="52" y="55" width="6" height="9" rx="2" fill="#047857" />
-        <rect x="74" y="55" width="6" height="9" rx="2" fill="#047857" />
-        <path d="M58 26H74" stroke="#064E3B" strokeWidth="3" strokeLinecap="round" />
-      </svg>
-    );
-  }
-  if (variant === 1) {
-    return (
-      <svg viewBox="0 0 120 72" className="w-full h-24 rounded-2xl bg-[#FEF9EC] p-2">
-        <path
-          d="M60 10L86 20V38C86 52 74 61 60 65C46 61 34 52 34 38V20L60 10Z"
-          fill="#F59E0B"
-        />
-        <path
-          d="M50 38L57 45L72 30"
-          stroke="#FFFFFF"
-          strokeWidth="4"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        />
-      </svg>
-    );
+function FinLearnLogo({ dark = false }: { dark?: boolean }) {
+  if (RUNTIME_ASSETS.brandUrl) {
+    return <img src={RUNTIME_ASSETS.brandUrl} alt="FinLearn" className="h-9 w-auto object-contain" />;
   }
   return (
-    <svg viewBox="0 0 120 72" className="w-full h-24 rounded-2xl bg-[#EFF8F6] p-2">
-      <rect x="26" y="42" width="12" height="20" rx="3" fill="#38BDF8" />
-      <rect x="46" y="32" width="12" height="30" rx="3" fill="#10B981" />
-      <rect x="66" y="20" width="12" height="42" rx="3" fill="#059669" />
-      <path
-        d="M26 36L46 26L66 15L88 12"
-        stroke="#F59E0B"
-        strokeWidth="3.5"
-        strokeLinecap="round"
-      />
-      <polygon points="88,7 96,13 87,18" fill="#F59E0B" />
-    </svg>
-  );
-}
-
-function BadgeMedallionSVG({ unlocked, index }: { unlocked: boolean; index: number }) {
-  const palette = unlocked
-    ? ['#FACC15', '#F59E0B', '#10B981'][index % 3]
-    : '#94A3B8';
-  const rim = unlocked ? '#FEF08A' : '#E2E8F0';
-  return (
-    <svg viewBox="0 0 64 64" className="w-14 h-14 shrink-0">
-      <polygon points="22,42 16,60 28,54 32,62 36,54 48,60 42,42" fill={unlocked ? '#059669' : '#CBD5E1'} />
-      <circle cx="32" cy="28" r="20" fill={rim} stroke={palette} strokeWidth="4" />
-      <circle cx="32" cy="28" r="14" fill={palette} />
-      <path
-        d="M32 19L34.8 24.6L41 25.5L36.5 29.9L37.6 36L32 33.1L26.4 36L27.5 29.9L23 25.5L29.2 24.6L32 19Z"
-        fill="#FFFFFF"
-      />
-    </svg>
+    <div className="flex items-center gap-2 select-none">
+      <ParrotMascot className="w-9 h-9" pose="standing" />
+      <span
+        className={`text-xl font-extrabold tracking-tight ${
+          dark ? 'text-white' : 'text-[#122612]'
+        }`}
+      >
+        FinLearn
+      </span>
+    </div>
   );
 }
 
@@ -490,8 +584,11 @@ export function App() {
     level: 1,
     streak_days: 0,
   });
-  const [activeTab, setActiveTab] = useState<TabKey>('learn');
-  const [bootLoading, setBootLoading] = useState<boolean>(true);
+  const [activeNav, setActiveNav] = useState<MainNavKey>('home');
+  const [selectedLessonId, setSelectedLessonId] = useState<string | null>(null);
+  const [drawerOpen, setDrawerOpen] = useState<boolean>(false);
+  const [drawerTab, setDrawerTab] = useState<DrawerTabKey>('badges');
+  const [bootLoading, setBootLoading] = useState<boolean>(() => Boolean(getStoredToken()));
   const [globalToast, setGlobalToast] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
   const notify = useCallback((type: 'ok' | 'err', text: string) => {
@@ -501,7 +598,7 @@ export function App() {
     }, 4500);
   }, []);
 
-  const loadSession = useCallback(async (activeToken: string) => {
+  const refreshGamificationAndUser = useCallback(async (activeToken: string) => {
     try {
       const me = await apiRequest<UserProfile>('/users/me', {}, activeToken);
       setUser(me);
@@ -530,20 +627,56 @@ export function App() {
   }, []);
 
   useEffect(() => {
-    if (token) {
-      loadSession(token);
-    } else {
-      setBootLoading(false);
-    }
-  }, [token, loadSession]);
+    if (!token) return;
+    let cancelled = false;
+    (async () => {
+      try {
+        const me = await apiRequest<UserProfile>('/users/me', {}, token);
+        if (cancelled) return;
+        setUser(me);
+        try {
+          const gam = await apiRequest<GamificationSummary>('/users/me/gamification', {}, token);
+          if (cancelled) return;
+          setGamification({
+            xp: gam.xp ?? me.xp ?? 0,
+            level: gam.level ?? me.level ?? 1,
+            next_level_xp: gam.next_level_xp,
+            streak_days: gam.streak_days ?? gam.current_streak ?? 0,
+          });
+        } catch {
+          if (!cancelled) {
+            setGamification({
+              xp: me.xp ?? 0,
+              level: me.level ?? 1,
+              streak_days: 0,
+            });
+          }
+        }
+      } catch {
+        if (!cancelled) {
+          saveStoredToken(null);
+          setToken(null);
+          setUser(null);
+        }
+      } finally {
+        if (!cancelled) {
+          setBootLoading(false);
+        }
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [token]);
 
   const handleAuthenticated = (newToken: string, loggedUser?: UserProfile) => {
     saveStoredToken(newToken);
+    setBootLoading(true);
     setToken(newToken);
     if (loggedUser) {
       setUser(loggedUser);
     }
-    notify('ok', 'Sesión iniciada correctamente.');
+    setActiveNav('home');
   };
 
   const handleLogout = async () => {
@@ -555,19 +688,17 @@ export function App() {
       saveStoredToken(null);
       setToken(null);
       setUser(null);
-      setActiveTab('learn');
-      if (typeof window !== 'undefined' && window.location.pathname === '/') {
-        window.location.assign('/login');
-      }
+      setDrawerOpen(false);
+      setActiveNav('home');
     }
   };
 
   if (bootLoading) {
     return (
-      <div className="min-h-screen bg-[#F7F5F0] flex items-center justify-center text-slate-600 font-sans">
+      <div className="min-h-screen bg-[#F6F7F2] flex items-center justify-center text-[#122612] font-sans">
         <div className="flex flex-col items-center gap-3">
-          <div className="w-10 h-10 border-4 border-emerald-600 border-t-transparent rounded-full animate-spin" />
-          <p className="text-sm font-medium">Conectando con FinLearn API (/api/v1)...</p>
+          <ParrotMascot className="w-16 h-16 animate-bounce" pose="flying" />
+          <p className="text-sm font-bold">Cargando tu espacio en FinLearn...</p>
         </div>
       </div>
     );
@@ -577,126 +708,105 @@ export function App() {
     return <AuthPortal onAuthenticated={handleAuthenticated} />;
   }
 
-  const levelProgress = gamification.xp % 200;
+  const isDarkSim = activeNav === 'simulator';
+  const initials = getInitials(user.nickname || user.email);
   const isAdmin = user.role === 'admin';
 
-  const navItems: Array<{ key: TabKey; label: string; badge?: string; adminOnly?: boolean }> = [
-    { key: 'learn', label: 'Aprender y Quizzes', badge: '01' },
-    { key: 'budgets', label: 'Presupuesto COP + IA', badge: '02' },
-    { key: 'simulator', label: 'Simulador 30 Días', badge: '03' },
-    { key: 'gamification', label: 'Logros e Insignias', badge: '04' },
-    { key: 'profile', label: 'Mi Perfil', badge: '05' },
-    { key: 'admin', label: 'Administración', badge: 'Admin', adminOnly: true },
+  const navLinks: Array<{ key: MainNavKey; label: string }> = [
+    { key: 'home', label: 'Inicio' },
+    { key: 'learn', label: 'Aprender' },
+    { key: 'budgets', label: 'Mi presupuesto' },
+    { key: 'simulator', label: 'Simulación' },
   ];
 
+  const openLessonFromHome = (lessonId?: string) => {
+    setSelectedLessonId(lessonId || null);
+    setActiveNav('learn');
+  };
+
+  const handleClearInitialLesson = useCallback(() => {
+    setSelectedLessonId(null);
+  }, []);
+
   return (
-    <div className="min-h-screen bg-[#F7F5F0] text-[#141815] font-sans flex flex-col">
-      {/* Barra Superior con la Identidad Visual Clara de FinLearn */}
-      <header className="bg-white/95 backdrop-blur-sm border-b border-[#E6E3DC] sticky top-0 z-30">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 flex flex-wrap items-center justify-between gap-4">
+    <div
+      className={`min-h-screen font-sans flex flex-col transition-colors duration-300 ${
+        isDarkSim ? 'bg-[#0D190D] text-[#F3F6F1]' : 'bg-[#F6F7F2] text-[#122612]'
+      }`}
+    >
+      {/* Barra Superior Fiel a los Mockups 03 a 09 */}
+      <header
+        className={`border-b sticky top-0 z-30 transition-colors ${
+          isDarkSim
+            ? 'bg-[#0D190D]/95 border-[#1E311E]'
+            : 'bg-white/95 border-[#E6E8DF]'
+        } backdrop-blur-sm`}
+      >
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 h-18 py-3.5 flex items-center justify-between gap-4">
+          <button
+            type="button"
+            onClick={() => {
+              setSelectedLessonId(null);
+              setActiveNav('home');
+            }}
+            className="cursor-pointer focus:outline-none"
+          >
+            <FinLearnLogo dark={isDarkSim} />
+          </button>
+
+          {/* Enlaces Centrales con Subrayado Verde Lima Activo */}
+          <nav className="flex items-center gap-5 sm:gap-8 overflow-x-auto">
+            {navLinks.map((item) => {
+              const active = activeNav === item.key;
+              return (
+                <button
+                  key={item.key}
+                  type="button"
+                  onClick={() => {
+                    if (item.key !== 'learn') setSelectedLessonId(null);
+                    setActiveNav(item.key);
+                  }}
+                  className={`py-1.5 text-xs sm:text-sm font-bold whitespace-nowrap border-b-2 transition cursor-pointer ${
+                    active
+                      ? isDarkSim
+                        ? 'border-[#98E665] text-white'
+                        : 'border-[#7ED348] text-[#122612]'
+                      : isDarkSim
+                      ? 'border-transparent text-[#9FB09F] hover:text-white'
+                      : 'border-transparent text-[#4B584B] hover:text-[#122612]'
+                  }`}
+                >
+                  {item.label}
+                </button>
+              );
+            })}
+          </nav>
+
+          {/* Avatar Circular Pictórico (JD) -> Abre Logros, Perfil y Admin */}
           <div className="flex items-center gap-3">
-            {REAL_BRAND_URL ? (
-              <img src={REAL_BRAND_URL} alt="FinLearn" className="h-9 w-auto object-contain" />
-            ) : (
-              <div className="w-10 h-10 rounded-2xl bg-[#9FE870] text-[#141815] font-extrabold flex items-center justify-center text-lg shadow-xs">
-                F
-              </div>
-            )}
-            <div className="flex items-center gap-2.5">
-              <BrandMascot className="w-10 h-10" />
-              <div>
-                <div className="flex items-center gap-2">
-                  <span className="font-extrabold tracking-tight text-lg text-[#141815]">
-                    FinLearn
-                  </span>
-                  <span className="text-[10px] uppercase tracking-widest px-2.5 py-0.5 rounded-full bg-[#EEF7E6] text-[#2F6B1E] font-bold">
-                    COP
-                  </span>
-                </div>
-                <p className="text-xs text-slate-500">
-                  Hola, <strong className="text-[#141815]">{user.nickname || user.email}</strong>
-                </p>
-              </div>
-            </div>
-          </div>
-
-          {/* Indicadores de XP, Nivel y Racha */}
-          <div className="flex flex-wrap items-center gap-3">
-            <div className="bg-[#F7F5F0] border border-[#E6E3DC] rounded-full px-4 py-1.5 flex items-center gap-3.5">
-              <div>
-                <div className="flex items-center justify-between text-xs font-bold gap-3">
-                  <span className="text-emerald-700">Nivel {gamification.level}</span>
-                  <span className="text-[#141815]">{gamification.xp} XP</span>
-                </div>
-                <div className="w-24 h-1.5 bg-[#E2DFD7] rounded-full mt-1 overflow-hidden">
-                  <div
-                    className="h-full bg-[#65A30D] transition-all duration-300"
-                    style={{ width: `${Math.min(100, Math.round((levelProgress / 200) * 100))}%` }}
-                  />
-                </div>
-              </div>
-              <div className="h-6 w-px bg-[#E2DFD7]" />
-              <div className="text-xs leading-tight">
-                <span className="text-amber-600 font-extrabold">
-                  {gamification.streak_days ?? 0}d
-                </span>
-                <p className="text-[10px] text-slate-500 font-medium">Racha</p>
-              </div>
-            </div>
-
             <button
               type="button"
-              onClick={handleLogout}
-              className="text-xs font-bold px-4 py-2 rounded-full bg-[#F7F5F0] hover:bg-rose-50 hover:text-rose-700 border border-[#E6E3DC] transition cursor-pointer"
+              onClick={() => setDrawerOpen(true)}
+              title="Tu perfil, insignias y configuración"
+              className="w-10 h-10 rounded-full relative overflow-hidden flex items-center justify-center font-extrabold text-xs text-[#122612] shadow-xs ring-2 ring-white/80 hover:scale-105 transition cursor-pointer"
             >
-              Cerrar sesión
+              <LimePaintTexture className="absolute inset-0 w-full h-full" />
+              <span className="relative z-10">{initials}</span>
             </button>
           </div>
         </div>
-
-        {/* Pestañas tipo Píldora */}
-        <nav className="border-t border-[#EFECE6] bg-[#FAF9F6]">
-          <div className="max-w-7xl mx-auto px-4 sm:px-6 flex overflow-x-auto gap-2 py-2">
-            {navItems
-              .filter((item) => !item.adminOnly || isAdmin)
-              .map((item) => {
-                const active = activeTab === item.key;
-                return (
-                  <button
-                    key={item.key}
-                    type="button"
-                    onClick={() => setActiveTab(item.key)}
-                    className={`px-4 py-2 rounded-full text-xs sm:text-sm font-bold whitespace-nowrap flex items-center gap-2 transition cursor-pointer ${
-                      active
-                        ? 'bg-[#9FE870] text-[#141815] shadow-xs'
-                        : 'bg-white text-slate-600 border border-[#E6E3DC] hover:border-slate-300 hover:text-[#141815]'
-                    }`}
-                  >
-                    {item.badge && (
-                      <span
-                        className={`text-[10px] px-1.5 py-0.5 rounded-md font-extrabold ${
-                          active ? 'bg-white/70 text-[#141815]' : 'bg-[#F7F5F0] text-slate-500'
-                        }`}
-                      >
-                        {item.badge}
-                      </span>
-                    )}
-                    <span>{item.label}</span>
-                  </button>
-                );
-              })}
-          </div>
-        </nav>
       </header>
 
-      {/* Notificación Global */}
+      {/* Notificación Flotante */}
       {globalToast && (
-        <div className="max-w-7xl w-full mx-auto px-4 sm:px-6 pt-4">
+        <div className="max-w-6xl w-full mx-auto px-4 sm:px-8 pt-4">
           <div
-            className={`px-4 py-3 rounded-xl text-sm font-medium border flex items-center justify-between ${
+            className={`px-4 py-3 rounded-2xl text-xs sm:text-sm font-semibold border flex items-center justify-between ${
               globalToast.type === 'ok'
-                ? 'bg-emerald-50 border-emerald-200 text-emerald-900'
-                : 'bg-rose-50 border-rose-200 text-rose-900'
+                ? isDarkSim
+                  ? 'bg-[#162B16] border-[#386638] text-[#B8F58E]'
+                  : 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
+                : 'bg-rose-950/90 border-rose-700 text-rose-100'
             }`}
           >
             <span>{globalToast.text}</span>
@@ -711,39 +821,60 @@ export function App() {
         </div>
       )}
 
-      {/* Contenido Principal por Módulo */}
-      <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6">
-        {activeTab === 'learn' && (
-          <LearningSection
-            onXpUpdated={() => loadSession(token)}
-            notify={notify}
-          />
-        )}
-        {activeTab === 'budgets' && <BudgetsSection notify={notify} />}
-        {activeTab === 'simulator' && (
-          <SimulatorSection
-            onRewardsEarned={() => loadSession(token)}
-            notify={notify}
-          />
-        )}
-        {activeTab === 'gamification' && (
-          <GamificationSection gamification={gamification} />
-        )}
-        {activeTab === 'profile' && (
-          <ProfileSection
+      {/* Vistas Principales */}
+      <main className="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-8 py-8">
+        {activeNav === 'home' && (
+          <HomeDashboardView
             user={user}
-            onProfileUpdated={(updated) => setUser(updated)}
+            gamification={gamification}
+            onOpenLesson={openLessonFromHome}
+            onNavigate={setActiveNav}
+            onOpenDrawer={(tab) => {
+              setDrawerTab(tab);
+              setDrawerOpen(true);
+            }}
+          />
+        )}
+
+        {activeNav === 'learn' && (
+          <LearnExperienceView
+            initialLessonId={selectedLessonId}
+            onClearInitialLesson={handleClearInitialLesson}
+            onXpUpdated={() => refreshGamificationAndUser(token)}
             notify={notify}
           />
         )}
-        {activeTab === 'admin' && isAdmin && <AdminSection notify={notify} />}
+
+        {activeNav === 'budgets' && <BudgetExperienceView notify={notify} />}
+
+        {activeNav === 'simulator' && (
+          <SimulatorDarkView
+            onRewardsEarned={() => refreshGamificationAndUser(token)}
+            notify={notify}
+          />
+        )}
       </main>
+
+      {/* Panel Deslizable del Avatar (Insignias HU 2.7, Perfil HU 2.1/2.2, Admin RBAC HU 1.3/5.1) */}
+      {drawerOpen && (
+        <AccountDrawer
+          user={user}
+          gamification={gamification}
+          activeTab={drawerTab}
+          setActiveTab={setDrawerTab}
+          isAdmin={isAdmin}
+          onClose={() => setDrawerOpen(false)}
+          onProfileUpdated={(updated) => setUser(updated)}
+          onLogout={handleLogout}
+          notify={notify}
+        />
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// 1. PORTAL DE AUTENTICACIÓN (HU 1.1, HU 1.2, HU 1.4)
+// 1. PORTAL DE AUTENTICACIÓN (MOCKUPS 01-login Y 02-register)
 // ============================================================================
 
 function AuthPortal({
@@ -798,9 +929,9 @@ function AuthPortal({
           },
           null
         );
-        setInfoMsg('Cuenta creada con éxito. Ahora puedes iniciar sesión.');
+        setInfoMsg('Cuenta creada con éxito. Ya puedes iniciar sesión.');
         setMode('login');
-      } else if (mode === 'reset') {
+      } else {
         if (!resetToken.trim()) {
           await apiRequest(
             '/auth/password-reset/request',
@@ -811,7 +942,7 @@ function AuthPortal({
             null
           );
           setInfoMsg(
-            'Si el correo existe, se generó un token de recuperación. Ingrésalo abajo junto con tu nueva clave.'
+            'Si el correo está registrado, generamos un token de recuperación. Ingrésalo abajo con tu nueva clave.'
           );
         } else {
           await apiRequest(
@@ -822,7 +953,7 @@ function AuthPortal({
             },
             null
           );
-          setInfoMsg('Contraseña actualizada. Ya puedes iniciar sesión.');
+          setInfoMsg('Contraseña actualizada. Inicia sesión ahora.');
           setMode('login');
         }
       }
@@ -834,251 +965,452 @@ function AuthPortal({
   };
 
   return (
-    <div className="min-h-screen bg-[#FAF9F6] grid grid-cols-1 lg:grid-cols-12">
-      {/* Columna Izquierda: Identidad Visual Original con Textura Real y Mascota */}
-      <div className="lg:col-span-6 relative overflow-hidden p-6 sm:p-10 flex flex-col justify-between min-h-[420px]">
-        <TextureSurface />
-
-        {/* Tarjeta Superior de Propuesta de Valor */}
-        <div className="relative z-10 bg-white rounded-3xl p-6 sm:p-7 shadow-sm max-w-lg">
-          <p className="text-[11px] font-extrabold uppercase tracking-widest text-slate-500 mb-2">
-            LEARN. PRACTICE. MOVE FORWARD.
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-[#141815] leading-tight">
-            Your money.
-            <br />
-            Your next adventure.
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-3 leading-relaxed">
-            Make sense of your finances with bite-sized lessons and a budget for everyday life in COP.
-          </p>
+    <div className="min-h-screen bg-[#F6F7F2] text-[#122612] flex flex-col">
+      {/* Cabecera Superior Igual a Mockups 01 y 02 */}
+      <header className="bg-white border-b border-[#E6E8DF]">
+        <div className="max-w-6xl mx-auto px-4 sm:px-8 py-4 flex items-center justify-between">
+          <FinLearnLogo />
+          <button
+            type="button"
+            onClick={() => {
+              setErrorMsg(null);
+              setInfoMsg(null);
+              setMode(mode === 'register' ? 'login' : 'register');
+            }}
+            className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+          >
+            {mode === 'register' ? 'Ya tengo cuenta' : 'Crear cuenta'}
+          </button>
         </div>
+      </header>
 
-        {/* Mascota Central Real */}
-        <div className="relative z-10 my-4 flex justify-center">
-          <BrandMascot className="w-44 h-48 sm:w-52 sm:h-56 transform hover:scale-105 transition-transform duration-300" />
-        </div>
+      {/* Contenedor Centrado de 2 Tarjetas (Mockups 01 y 02) */}
+      <div className="flex-1 flex items-center justify-center px-4 sm:px-8 py-10">
+        <div className="max-w-5xl w-full grid grid-cols-1 lg:grid-cols-2 gap-8 items-stretch">
+          {/* Tarjeta Izquierda con Textura Amarillo-Verde y Mascota */}
+          <div className="relative rounded-[28px] overflow-hidden p-6 sm:p-7 flex flex-col justify-between min-h-[520px] shadow-xs">
+            <LimePaintTexture className="absolute inset-0 w-full h-full" />
 
-        {/* Tarjeta Inferior con Pasos Numerados (01, 02, 03) */}
-        <div className="relative z-10 bg-white rounded-3xl p-5 shadow-sm max-w-lg space-y-2.5">
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-[#141815]">
-            <span className="text-xs font-extrabold text-slate-400">01</span>
-            <span>Learn at your own pace</span>
-          </div>
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-[#141815]">
-            <span className="text-xs font-extrabold text-slate-400">02</span>
-            <span>Practice with real-life examples</span>
-          </div>
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-[#141815]">
-            <span className="text-xs font-extrabold text-slate-400">03</span>
-            <span>Simulate 30 days &amp; earn badges</span>
-          </div>
-        </div>
-      </div>
+            {/* Caja Blanca Superior */}
+            <div className="relative z-10 bg-white rounded-3xl p-6 sm:p-7 shadow-xs">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+                APRENDE. PRACTICA. AVANZA.
+              </p>
+              <h2 className="text-3xl sm:text-4xl font-extrabold text-[#122612] leading-[1.1] tracking-tight">
+                Tu dinero.
+                <br />
+                Tu próxima aventura.
+              </h2>
+              <p className="text-xs sm:text-sm text-[#4B584B] mt-3 leading-relaxed">
+                Entiende tus finanzas con lecciones cortas y crea un presupuesto para tu vida
+                cotidiana en pesos colombianos.
+              </p>
+            </div>
 
-      {/* Columna Derecha: Formulario de Acceso / Registro */}
-      <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-12 bg-[#FAF9F6]">
-        <div className="max-w-md w-full">
-          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#141815] mb-1.5">
-            {mode === 'login' && 'Good to see you.'}
-            {mode === 'register' && 'Create your account.'}
-            {mode === 'reset' && 'Reset your password.'}
-          </h1>
-          <p className="text-sm text-slate-500 mb-7">
-            {mode === 'login' && 'Pick up your learning right where you left off.'}
-            {mode === 'register' && 'Start learning personal finance in COP today.'}
-            {mode === 'reset' && 'Request or confirm your password recovery token.'}
-          </p>
-          <h2 className="text-2xl sm:text-3xl font-extrabold text-slate-900 leading-tight">
-            Tu dinero.
-            <br />
-            Tu próxima aventura.
-          </h2>
-          <p className="text-xs sm:text-sm text-slate-600 mt-3 leading-relaxed">
-            Domina tus finanzas personales en pesos colombianos (COP) con microlecciones prácticas,
-            presupuestos inteligentes y un simulador de 30 días.
-          </p>
-        </div>
-
-        {/* Mascota Central con Contorno Sticker */}
-        <div className="relative z-10 my-4 flex justify-center">
-          <ParrotMascotSVG className="w-40 h-44 sm:w-48 sm:h-52 transform hover:scale-105 transition-transform duration-300" />
-        </div>
-
-        {/* Tarjeta Inferior con Pasos Numerados (01, 02, 03) */}
-        <div className="relative z-10 bg-white/95 backdrop-blur-sm rounded-3xl p-5 shadow-md border border-white/80 max-w-lg space-y-2.5">
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-slate-800">
-            <span className="w-7 h-7 rounded-lg bg-lime-200 text-emerald-950 font-extrabold flex items-center justify-center text-xs">
-              01
-            </span>
-            <span>Aprende a tu propio ritmo con microlecciones</span>
-          </div>
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-slate-800">
-            <span className="w-7 h-7 rounded-lg bg-amber-200 text-amber-950 font-extrabold flex items-center justify-center text-xs">
-              02
-            </span>
-            <span>Practica con presupuestos en COP y análisis IA</span>
-          </div>
-          <div className="flex items-center gap-3 text-xs sm:text-sm font-bold text-slate-800">
-            <span className="w-7 h-7 rounded-lg bg-emerald-200 text-emerald-950 font-extrabold flex items-center justify-center text-xs">
-              03
-            </span>
-            <span>Supera 30 días de decisiones reales y gana insignias</span>
-          </div>
-        </div>
-      </div>
-
-      {/* Columna Derecha: Formulario de Acceso / Registro */}
-      <div className="lg:col-span-6 flex items-center justify-center p-6 sm:p-12 bg-[#FAF9F6]">
-        <div className="max-w-md w-full bg-white border border-slate-200/90 rounded-3xl p-8 shadow-sm">
-          <div className="flex items-center gap-2.5 mb-4">
-            <span className="w-8 h-8 rounded-xl bg-[#9FE870] text-[#141815] font-extrabold flex items-center justify-center text-sm">
-              F
-            </span>
-            <span className="font-extrabold text-[#141815] tracking-tight">FinLearn</span>
-          </div>
-
-          <h1 className="text-2xl sm:text-3xl font-extrabold text-[#141815] mb-1">
-            {mode === 'login' && 'Good to see you.'}
-            {mode === 'register' && 'Create your account.'}
-            {mode === 'reset' && 'Reset your password.'}
-          </h1>
-          <p className="text-sm text-slate-500 mb-6">
-            {mode === 'login' && 'Pick up your learning right where you left off.'}
-            {mode === 'register' && 'Start learning personal finance in COP today.'}
-            {mode === 'reset' && 'Request or confirm your password recovery token.'}
-          </p>
-
-          <form onSubmit={handleSubmit} className="space-y-4">
-            {mode === 'register' && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">
-                  Apodo / Nombre visible
-                </label>
-                <input
-                  type="text"
-                  required
-                  value={nickname}
-                  onChange={(e) => setNickname(e.target.value)}
-                  placeholder="Ej. SofiaFinanzas"
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-            )}
-
-            <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">
-                Correo electrónico
-              </label>
-              <input
-                type="email"
-                required
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-600"
+            {/* Mascota Central */}
+            <div className="relative z-10 my-4 flex justify-center">
+              <ParrotMascot
+                className="w-40 h-44 sm:w-44 sm:h-48"
+                pose={mode === 'register' ? 'flying' : 'standing'}
               />
             </div>
 
-            {mode !== 'reset' && (
-              <div>
-                <label className="block text-xs font-bold text-slate-700 mb-1">Contraseña</label>
-                <input
-                  type="password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                  className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:border-emerald-600"
-                />
-              </div>
-            )}
+            {/* Caja Blanca Inferior con Pasos 01, 02, 03 */}
+            <div className="relative z-10 bg-white rounded-3xl p-5 sm:p-6 shadow-xs space-y-2.5 text-xs sm:text-sm font-semibold text-[#122612]">
+              <p>
+                <span className="text-[#6F7C6F] font-bold mr-2">01 ·</span>
+                Aprende a tu ritmo
+              </p>
+              <p>
+                <span className="text-[#6F7C6F] font-bold mr-2">02 ·</span>
+                Practica con ejemplos
+              </p>
+              <p>
+                <span className="text-[#6F7C6F] font-bold mr-2">03 ·</span>
+                Guarda tu progreso
+              </p>
+            </div>
+          </div>
 
-            {mode === 'reset' && (
-              <>
+          {/* Tarjeta Derecha Blanca con Formulario */}
+          <div className="bg-white border border-[#E6E8DF] rounded-[28px] p-7 sm:p-10 flex flex-col justify-center">
+            <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+              {mode === 'login' && 'Qué bueno verte.'}
+              {mode === 'register' && 'Crea tu cuenta.'}
+              {mode === 'reset' && 'Recupera tu acceso.'}
+            </h1>
+            <p className="text-sm text-[#5A655A] mt-2 mb-7">
+              {mode === 'login' && 'Continúa tu aprendizaje donde lo dejaste.'}
+              {mode === 'register' && 'Un solo perfil para tus lecciones y tus planes.'}
+              {mode === 'reset' && 'Solicita o confirma tu token de restablecimiento.'}
+            </p>
+
+            <form onSubmit={handleSubmit} className="space-y-4">
+              {mode === 'register' && (
                 <div>
-                  <label className="block text-xs font-bold text-slate-700 mb-1">
-                    Token de recuperación (opcional en paso 1)
+                  <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                    Nombre visible
                   </label>
                   <input
                     type="text"
-                    value={resetToken}
-                    onChange={(e) => setResetToken(e.target.value)}
-                    placeholder="Pega aquí el token recibido"
-                    className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                    required
+                    value={nickname}
+                    onChange={(e) => setNickname(e.target.value)}
+                    placeholder="Tu nombre"
+                    className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
                   />
                 </div>
-                {resetToken.trim() && (
+              )}
+
+              <div>
+                <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                  Correo electrónico
+                </label>
+                <input
+                  type="email"
+                  required
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="tu@correo.com"
+                  className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
+                />
+              </div>
+
+              {mode !== 'reset' && (
+                <div>
+                  <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                    Contraseña
+                  </label>
+                  <input
+                    type="password"
+                    required
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                    placeholder="Al menos 8 caracteres"
+                    className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm focus:outline-none focus:border-[#65A30D]"
+                  />
+                </div>
+              )}
+
+              {mode === 'reset' && (
+                <>
                   <div>
-                    <label className="block text-xs font-bold text-slate-700 mb-1">
-                      Nueva contraseña
+                    <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                      Token recibido (déjalo vacío para solicitarlo)
                     </label>
                     <input
-                      type="password"
-                      required
-                      value={newPassword}
-                      onChange={(e) => setNewPassword(e.target.value)}
-                      className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
+                      type="text"
+                      value={resetToken}
+                      onChange={(e) => setResetToken(e.target.value)}
+                      placeholder="Pega aquí el token"
+                      className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
                     />
                   </div>
-                )}
-              </>
-            )}
+                  {resetToken.trim() && (
+                    <div>
+                      <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                        Nueva contraseña
+                      </label>
+                      <input
+                        type="password"
+                        required
+                        value={newPassword}
+                        onChange={(e) => setNewPassword(e.target.value)}
+                        className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+                      />
+                    </div>
+                  )}
+                </>
+              )}
 
-            {errorMsg && (
-              <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-medium">
-                {errorMsg}
-              </div>
-            )}
+              {mode === 'login' && (
+                <div>
+                  <button
+                    type="button"
+                    onClick={() => setMode('reset')}
+                    className="text-xs font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+                  >
+                    ¿Olvidaste tu contraseña?
+                  </button>
+                </div>
+              )}
 
-            {infoMsg && (
-              <div className="p-3 rounded-xl bg-emerald-50 border border-emerald-200 text-emerald-800 text-xs font-medium">
-                {infoMsg}
-              </div>
-            )}
+              {errorMsg && (
+                <div className="p-3 rounded-2xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold">
+                  {errorMsg}
+                </div>
+              )}
 
-            <button
-              type="submit"
-              disabled={loading}
-              className="w-full py-3.5 rounded-full bg-[#9FE870] hover:bg-[#8ee05a] text-[#141815] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
-            >
-              {loading
-                ? 'Procesando...'
-                : mode === 'login'
-                ? 'Log in ->'
-                : mode === 'register'
-                ? 'Create account ->'
-                : resetToken.trim()
-                ? 'Confirmar nueva clave'
-                : 'Solicitar recuperación'}
-            </button>
-          </form>
+              {infoMsg && (
+                <div className="p-3 rounded-2xl bg-[#EEF9E6] border border-[#B6E694] text-[#184418] text-xs font-semibold">
+                  {infoMsg}
+                </div>
+              )}
 
-          <div className="mt-6 pt-4 border-t border-slate-100 flex flex-wrap justify-between gap-2 text-xs text-slate-600">
-            {mode !== 'login' ? (
               <button
-                type="button"
-                onClick={() => setMode('login')}
-                className="font-bold text-emerald-700 underline cursor-pointer"
+                type="submit"
+                disabled={loading}
+                className="w-full py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-sm transition cursor-pointer disabled:opacity-60"
               >
-                Volver a iniciar sesión
+                {loading
+                  ? 'Conectando...'
+                  : mode === 'login'
+                  ? 'Iniciar sesión →'
+                  : mode === 'register'
+                  ? 'Crear mi cuenta →'
+                  : resetToken.trim()
+                  ? 'Confirmar nueva clave →'
+                  : 'Solicitar recuperación →'}
               </button>
-            ) : (
-              <span>
-                ¿Nuevo aquí?{' '}
+            </form>
+
+            <div className="mt-6 space-y-3">
+              {mode === 'login' ? (
                 <button
                   type="button"
                   onClick={() => setMode('register')}
-                  className="font-bold text-slate-900 underline cursor-pointer"
+                  className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
                 >
-                  Crear una cuenta
+                  ¿Primera vez aquí? Crea tu cuenta
                 </button>
-              </span>
-            )}
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setMode('login')}
+                  className="text-xs sm:text-sm font-semibold text-[#122612] underline underline-offset-4 cursor-pointer"
+                >
+                  ¿Ya tienes cuenta? Inicia sesión
+                </button>
+              )}
+              <p className="text-[11px] text-[#7A857A]">
+                Conectado a FinLearn API (/api/v1) · Educación financiera en pesos colombianos.
+              </p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+// ============================================================================
+// 2. VISTA INICIO / DASHBOARD (MOCKUP 03-home-escritorio)
+// ============================================================================
+
+function HomeDashboardView({
+  user,
+  gamification,
+  onOpenLesson,
+  onNavigate,
+  onOpenDrawer,
+}: {
+  user: UserProfile;
+  gamification: GamificationSummary;
+  onOpenLesson: (lessonId?: string) => void;
+  onNavigate: (tab: MainNavKey) => void;
+  onOpenDrawer: (tab: DrawerTabKey) => void;
+}) {
+  const [paths, setPaths] = useState<LearningPath[]>([]);
+  const [budgetsCount, setBudgetsCount] = useState<number>(0);
+
+  useEffect(() => {
+    apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
+      .then((res) => setPaths(Array.isArray(res) ? res : res.items || []))
+      .catch(() => {});
+
+    apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
+      .then((res) => {
+        const list = Array.isArray(res) ? res : res.items || [];
+        setBudgetsCount(list.length);
+      })
+      .catch(() => {});
+  }, []);
+
+  const allLessons = useMemo(() => {
+    const out: LessonSummary[] = [];
+    for (const p of paths) {
+      if (p.lessons) out.push(...p.lessons);
+      if (p.modules) {
+        for (const m of p.modules) {
+          if (m.lessons) out.push(...m.lessons);
+        }
+      }
+    }
+    return out;
+  }, [paths]);
+
+  const completedCount = allLessons.filter((l) => l.completed).length;
+  const totalCount = allLessons.length || 1;
+  const progressPct = Math.round((completedCount / totalCount) * 100);
+  const nextLesson = allLessons.find((l) => !l.completed) || allLessons[0];
+  const displayName = user.nickname || user.email.split('@')[0];
+
+  return (
+    <div className="space-y-7">
+      {/* Cabecera de Página (Mockup 03) */}
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          MI INICIO
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+          Hola, {displayName}. Vamos a avanzar.
+        </h1>
+        <p className="text-sm text-[#4B584B] mt-2">
+          Aprende algo nuevo y aplícalo a tu próximo presupuesto.
+        </p>
+      </div>
+
+      {/* Grilla Asimétrica 8 / 4 Columnas */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Columna Izquierda (8 cols) */}
+        <div className="lg:col-span-8 space-y-5">
+          {/* Tarjeta Principal: TU SIGUIENTE PASO */}
+          <div className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 flex flex-col sm:flex-row items-center justify-between gap-6">
+            <div className="flex-1 w-full">
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+                TU SIGUIENTE PASO
+              </p>
+              <h2 className="text-2xl sm:text-3xl font-extrabold text-[#122612] leading-tight">
+                {nextLesson ? nextLesson.title : 'Un presupuesto que sí va contigo.'}
+              </h2>
+              <p className="text-xs text-[#5A655A] mt-2 mb-4">
+                {paths[0]?.title || 'Módulo 1'} · Lección {Math.min(completedCount + 1, totalCount)} de{' '}
+                {totalCount} · {nextLesson?.duration_minutes || 2} minutos
+              </p>
+
+              <PainterlyProgressBar percent={Math.max(25, progressPct)} variant="ocean" />
+
+              <button
+                type="button"
+                onClick={() => onOpenLesson(nextLesson?.id)}
+                className="mt-6 px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+              >
+                Continuar lección →
+              </button>
+            </div>
+
+            <div className="shrink-0">
+              <ParrotMascot className="w-32 h-36 sm:w-36 sm:h-40" pose="flying" />
+            </div>
+          </div>
+
+          {/* 2 Tarjetas Medianas: APRENDER y PLANIFICAR */}
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
             <button
               type="button"
-              onClick={() => setMode('reset')}
-              className="text-slate-500 hover:text-slate-800 underline cursor-pointer"
+              onClick={() => onNavigate('learn')}
+              className="bg-white border border-[#E6E8DF] hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer"
             >
-              ¿Olvidaste tu clave?
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-1.5">
+                APRENDER
+              </p>
+              <h3 className="text-lg font-extrabold text-[#122612]">Explora tus rutas →</h3>
+              <p className="text-xs text-[#5A655A] mt-1">Ahorro, deuda y presupuesto.</p>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onNavigate('budgets')}
+              className="bg-white border border-[#E6E8DF] hover:border-[#98E665] rounded-3xl p-6 text-left transition cursor-pointer"
+            >
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-1.5">
+                PLANIFICAR
+              </p>
+              <h3 className="text-lg font-extrabold text-[#122612]">Organiza tus ingresos →</h3>
+              <p className="text-xs text-[#5A655A] mt-1">Crea tu primer plan mensual.</p>
+            </button>
+          </div>
+
+          {/* Tarjeta Inferior: Tu semana de aprendizaje */}
+          <div className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-7">
+            <h3 className="text-lg font-extrabold text-[#122612]">Tu semana de aprendizaje</h3>
+            <p className="text-xs text-[#5A655A] mt-1 mb-4">
+              Pequeños pasos que puedes completar hoy.
+            </p>
+
+            <div className="space-y-3">
+              {allLessons.slice(0, 3).map((lesson) => (
+                <button
+                  key={lesson.id}
+                  type="button"
+                  onClick={() => onOpenLesson(lesson.id)}
+                  className="w-full text-left p-4 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] bg-[#FAFBF8] flex items-center justify-between transition cursor-pointer"
+                >
+                  <div>
+                    <p className="text-sm font-extrabold text-[#122612]">{lesson.title} →</p>
+                    <p className="text-xs text-[#5A655A] mt-0.5">
+                      {lesson.duration_minutes || 2} minutos ·{' '}
+                      {lesson.completed ? 'Ya aprendida' : 'Disponible ahora'}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#2F6B1E]">
+                    +{lesson.xp_reward ?? 50} XP
+                  </span>
+                </button>
+              ))}
+
+              <button
+                type="button"
+                onClick={() => onNavigate('budgets')}
+                className="w-full text-left p-4 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] bg-[#FAFBF8] flex items-center justify-between transition cursor-pointer"
+              >
+                <div>
+                  <p className="text-sm font-extrabold text-[#122612]">Dale un plan a tu ingreso →</p>
+                  <p className="text-xs text-[#5A655A] mt-0.5">
+                    3 minutos · Crea tu presupuesto mensual en COP
+                  </p>
+                </div>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        {/* Columna Derecha (4 cols): Tarjeta Pictórica "Tu recorrido" */}
+        <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-5 shadow-xs">
+          <LimePaintTexture className="absolute inset-0 w-full h-full" />
+
+          <div className="relative z-10 bg-white rounded-3xl p-6 space-y-5">
+            <h3 className="text-xl font-extrabold text-[#122612]">Tu recorrido</h3>
+
+            <div className="space-y-3 text-xs sm:text-sm">
+              <div className="flex items-center justify-between">
+                <span className="text-[#5A655A]">Lecciones completadas</span>
+                <strong className="text-[#122612]">{completedCount}</strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#5A655A]">Nivel y experiencia</span>
+                <strong className="text-[#122612]">
+                  Nivel {gamification.level} · {gamification.xp} XP
+                </strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#5A655A]">Planes guardados</span>
+                <strong className="text-[#122612]">{budgetsCount}</strong>
+              </div>
+              <div className="flex items-center justify-between">
+                <span className="text-[#5A655A]">Racha activa</span>
+                <strong className="text-[#122612]">{gamification.streak_days ?? 0} días</strong>
+              </div>
+            </div>
+
+            <p className="text-xs text-[#5A655A] leading-relaxed">
+              Cada paso cuenta. Sigue aprendiendo a tu ritmo.
+            </p>
+
+            <div className="pt-2 border-t border-[#ECEEE6] space-y-2">
+              <p className="text-xs font-bold text-[#122612]">Avance de la ruta</p>
+              <p className="text-[11px] text-[#5A655A]">
+                {completedCount} de {totalCount} lecciones completadas · {progressPct}%
+              </p>
+              <PainterlyProgressBar percent={progressPct} variant="lime" />
+            </div>
+
+            <button
+              type="button"
+              onClick={() => onOpenDrawer('badges')}
+              className="w-full py-2.5 rounded-full border border-[#DCE0D5] hover:border-[#122612] text-xs font-extrabold text-[#122612] transition cursor-pointer"
+            >
+              Ver mis insignias y logros →
             </button>
           </div>
         </div>
@@ -1088,681 +1420,1050 @@ function AuthPortal({
 }
 
 // ============================================================================
-// 2. APRENDIZAJE Y QUIZZES (HU 3.1, HU 3.2)
+// 3. EXPERIENCIA APRENDER: RUTAS -> LECCIÓN -> QUIZ (MOCKUPS 04, 05, 06)
 // ============================================================================
 
-function LearningSection({
+function LearnExperienceView({
+  initialLessonId,
+  onClearInitialLesson,
   onXpUpdated,
   notify,
 }: {
+  initialLessonId: string | null;
+  onClearInitialLesson: () => void;
   onXpUpdated: () => void;
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
+  const [step, setStep] = useState<'routes' | 'lesson' | 'quiz'>('routes');
   const [paths, setPaths] = useState<LearningPath[]>([]);
-  const [selectedLesson, setSelectedLesson] = useState<LessonDetail | null>(null);
+  const [selectedPathTitle, setSelectedPathTitle] = useState<string>('Presupuesto personal');
+  const [lessonIndex, setLessonIndex] = useState<number>(1);
+  const [lesson, setLesson] = useState<LessonDetail | null>(null);
   const [quiz, setQuiz] = useState<QuizDetail | null>(null);
+  const [currentQIndex, setCurrentQIndex] = useState<number>(0);
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [quizResult, setQuizResult] = useState<QuizAttemptResult | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [submitting, setSubmitting] = useState(false);
-
-  const fetchPaths = useCallback(async () => {
-    setLoading(true);
-    try {
-      const res = await apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths');
-      const list = Array.isArray(res) ? res : res.items || [];
-      setPaths(list);
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error cargando rutas de aprendizaje.');
-    } finally {
-      setLoading(false);
-    }
-  }, [notify]);
+  const [loading, setLoading] = useState<boolean>(true);
+  const [submitting, setSubmitting] = useState<boolean>(false);
 
   useEffect(() => {
-    fetchPaths();
-  }, [fetchPaths]);
+    let cancelled = false;
+    apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
+      .then((res) => {
+        if (!cancelled) {
+          setPaths(Array.isArray(res) ? res : res.items || []);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          notify('err', err instanceof Error ? err.message : 'Error cargando rutas.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [notify]);
 
-  const openLesson = async (lessonId: string) => {
+  const openLesson = async (lessonId: string, pathTitle?: string, idx?: number) => {
+    setSubmitting(true);
     setQuiz(null);
     setQuizResult(null);
     setAnswers({});
+    setCurrentQIndex(0);
     try {
       const detail = await apiRequest<LessonDetail>(`/lessons/${lessonId}`);
-      setSelectedLesson(detail);
+      setLesson(detail);
+      if (pathTitle) setSelectedPathTitle(pathTitle);
+      if (idx) setLessonIndex(idx);
       const qId = detail.quiz_id || detail.quiz?.id;
       if (qId) {
-        const qData = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
-        setQuiz(qData);
+        const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
+        setQuiz(qDetail);
       }
+      setStep('lesson');
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo cargar la lección.');
-    }
-  };
-
-  const handleCompleteLesson = async () => {
-    if (!selectedLesson) return;
-    setSubmitting(true);
-    try {
-      const res = await apiRequest<{ xp_earned?: number; already_completed?: boolean }>(
-        `/lessons/${selectedLesson.id}/complete`,
-        { method: 'POST' }
-      );
-      notify(
-        'ok',
-        res.already_completed
-          ? 'Lección ya completada previamente (idempotencia verificada).'
-          : `¡Lección completada! Ganaste +${res.xp_earned ?? 50} XP.`
-      );
-      setSelectedLesson({ ...selectedLesson, completed: true });
-      onXpUpdated();
-      fetchPaths();
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error al completar la lección.');
+      notify('err', err instanceof Error ? err.message : 'No se pudo cargar la microlección.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  const handleSubmitQuiz = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!quiz) return;
+  useEffect(() => {
+    if (!initialLessonId) return;
+    let cancelled = false;
+    apiRequest<LessonDetail>(`/lessons/${initialLessonId}`)
+      .then(async (detail) => {
+        if (cancelled) return;
+        setLesson(detail);
+        setQuiz(null);
+        setQuizResult(null);
+        setAnswers({});
+        setCurrentQIndex(0);
+        const qId = detail.quiz_id || detail.quiz?.id;
+        if (qId) {
+          const qDetail = await apiRequest<QuizDetail>(`/quizzes/${qId}`);
+          if (!cancelled) setQuiz(qDetail);
+        }
+        if (!cancelled) setStep('lesson');
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          notify('err', err instanceof Error ? err.message : 'No se pudo cargar la microlección.');
+        }
+      })
+      .finally(() => {
+        if (!cancelled) onClearInitialLesson();
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [initialLessonId, notify, onClearInitialLesson]);
+
+  const handleCompleteAndContinue = async () => {
+    if (!lesson) return;
     setSubmitting(true);
     try {
-      const formattedAnswers = Object.entries(answers).map(([question_id, option_id]) => ({
+      const res = await apiRequest<{ xp_earned?: number; already_completed?: boolean }>(
+        `/lessons/${lesson.id}/complete`,
+        { method: 'POST' }
+      );
+      setLesson({ ...lesson, completed: true });
+      onXpUpdated();
+      apiRequest<LearningPath[] | { items: LearningPath[] }>('/learning-paths')
+        .then((pathsRes) => setPaths(Array.isArray(pathsRes) ? pathsRes : pathsRes.items || []))
+        .catch(() => {});
+      if (!res.already_completed) {
+        notify('ok', `¡Lección completada! +${res.xp_earned ?? 50} XP acreditados.`);
+      }
+      if (quiz && quiz.questions && quiz.questions.length > 0) {
+        setStep('quiz');
+      } else {
+        setStep('routes');
+      }
+    } catch (err) {
+      notify('err', err instanceof Error ? err.message : 'Error al registrar avance.');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  const handleCheckQuiz = async () => {
+    if (!quiz) return;
+    if (currentQIndex < quiz.questions.length - 1) {
+      setCurrentQIndex((prev) => prev + 1);
+      return;
+    }
+    setSubmitting(true);
+    try {
+      const formatted = Object.keys(answers).map((question_id) => ({
         question_id,
-        option_id,
+        option_id: answers[question_id],
       }));
       const result = await apiRequest<QuizAttemptResult>(`/quizzes/${quiz.id}/attempts`, {
         method: 'POST',
-        body: JSON.stringify({ answers: formattedAnswers }),
+        body: JSON.stringify({ answers: formatted }),
       });
       setQuizResult(result);
       onXpUpdated();
       notify(
         result.passed ? 'ok' : 'err',
         result.passed
-          ? `¡Quiz aprobado con ${result.score}%! +${result.xp_earned ?? 0} XP`
-          : `Puntaje obtenido: ${result.score}%. Revisa la retroalimentación e inténtalo de nuevo.`
+          ? `¡Excelente! Aprobaste con ${result.score}% (+${result.xp_earned ?? 0} XP).`
+          : `Obtuviste ${result.score}%. Revisa la explicación para mejorar.`
       );
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error al enviar respuestas del quiz.');
+      notify('err', err instanceof Error ? err.message : 'Error calificando el quiz.');
     } finally {
       setSubmitting(false);
     }
   };
 
-  if (loading) {
-    return <p className="text-sm text-slate-500">Cargando catálogo de microlecciones...</p>;
-  }
+  // --- SUBVISTA C: QUIZ (MOCKUP 06-quiz-escritorio) ---
+  if (step === 'quiz' && quiz && lesson) {
+    const question = quiz.questions[currentQIndex] || quiz.questions[0];
+    const progressPercent = Math.round(((currentQIndex + 1) / quiz.questions.length) * 100);
+    const fb = quizResult?.feedback?.find((item) => item.question_id === question.id);
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Columna Izquierda: Rutas y Lecciones */}
-      <div className="lg:col-span-5 space-y-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <h2 className="text-lg font-extrabold text-slate-900">Rutas de Aprendizaje</h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Selecciona una microlección publicada para estudiar y presentar su evaluación (HU 3.1).
+    return (
+      <div className="space-y-6">
+        <button
+          type="button"
+          onClick={() => setStep('lesson')}
+          className="text-xs font-bold text-[#122612] underline underline-offset-4 cursor-pointer"
+        >
+          ← Volver a la lección
+        </button>
+
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+            PONLO EN PRÁCTICA
           </p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+            Ahora te toca a ti.
+          </h1>
+          <p className="text-sm text-[#4B584B] mt-1.5">
+            Pregunta {currentQIndex + 1} de {quiz.questions.length} · {selectedPathTitle}
+          </p>
+        </div>
 
-          <div className="mt-4 space-y-4">
-            {paths.length === 0 && (
-              <p className="text-xs text-slate-500">No hay rutas publicadas aún.</p>
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Tarjeta Izquierda: Pregunta y Opciones (Mockup 06) */}
+          <div className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-6">
+            <PainterlyProgressBar percent={progressPercent} variant="ocean" heightClass="h-2" />
+
+            <h2 className="text-xl sm:text-2xl font-extrabold text-[#122612] leading-snug">
+              {question.prompt || question.question_text}
+            </h2>
+
+            <div className="space-y-3">
+              {question.options.map((opt) => {
+                const selected = answers[question.id] === opt.id;
+                return (
+                  <label
+                    key={opt.id}
+                    className={`flex items-center gap-3.5 p-4 rounded-2xl border transition cursor-pointer ${
+                      selected
+                        ? 'bg-[#EEF9E6] border-[#7ED348]'
+                        : 'bg-[#F6F7F2]/70 border-[#E6E8DF] hover:border-[#B6C2B6]'
+                    }`}
+                  >
+                    <input
+                      type="radio"
+                      name={question.id}
+                      checked={selected}
+                      onChange={() => setAnswers((prev) => ({ ...prev, [question.id]: opt.id }))}
+                      className="w-4 h-4 accent-[#4D7C0F]"
+                    />
+                    <span className="text-sm font-bold text-[#122612]">{opt.text}</span>
+                  </label>
+                );
+              })}
+            </div>
+
+            {fb && (
+              <div
+                className={`p-4 rounded-2xl text-xs sm:text-sm font-semibold border ${
+                  fb.is_correct
+                    ? 'bg-[#EEF9E6] border-[#B6E694] text-[#184418]'
+                    : 'bg-rose-50 border-rose-200 text-rose-900'
+                }`}
+              >
+                {fb.is_correct ? '✓ ¡Correcto! ' : '✕ Revisa este concepto: '}
+                {fb.explanation}
+              </div>
             )}
-            {paths.map((path) => {
-              const allLessons: LessonSummary[] = [
-                ...(path.lessons || []),
-                ...(path.modules || []).flatMap((m) => m.lessons || []),
-              ];
-              return (
-                <div key={path.id} className="border border-slate-200 rounded-xl p-4 bg-slate-50/60">
-                  <h3 className="font-bold text-slate-900 text-sm">{path.title}</h3>
-                  {path.description && (
-                    <p className="text-xs text-slate-500 mt-1">{path.description}</p>
-                  )}
-                  <div className="mt-3 space-y-2">
-                    {allLessons.map((lesson) => {
-                      const active = selectedLesson?.id === lesson.id;
-                      return (
-                        <button
-                          key={lesson.id}
-                          type="button"
-                          onClick={() => openLesson(lesson.id)}
-                          className={`w-full text-left px-3.5 py-2.5 rounded-xl border text-xs font-semibold flex items-center justify-between transition cursor-pointer ${
-                            active
-                              ? 'bg-emerald-600 text-white border-emerald-600'
-                              : 'bg-white text-slate-800 border-slate-200 hover:border-emerald-400'
-                          }`}
-                        >
-                          <span>{lesson.title}</span>
-                          <span
-                            className={`px-2 py-0.5 rounded-full text-[10px] ${
-                              lesson.completed
-                                ? active
-                                  ? 'bg-white/20 text-white'
-                                  : 'bg-emerald-100 text-emerald-800'
-                                : active
-                                ? 'bg-white/20 text-white'
-                                : 'bg-slate-100 text-slate-600'
-                            }`}
-                          >
-                            {lesson.completed ? 'Completada' : `+${lesson.xp_reward ?? 50} XP`}
-                          </span>
-                        </button>
-                      );
-                    })}
-                  </div>
-                </div>
-              );
-            })}
+
+            <div className="flex flex-wrap items-center gap-3 pt-2">
+              <button
+                type="button"
+                disabled={!answers[question.id] || submitting}
+                onClick={handleCheckQuiz}
+                className={`px-6 py-3 rounded-full text-xs sm:text-sm font-extrabold transition cursor-pointer ${
+                  answers[question.id]
+                    ? 'bg-[#98E665] hover:bg-[#89dc52] text-[#122612]'
+                    : 'bg-[#DCE2D5] text-[#6B766B] cursor-not-allowed'
+                }`}
+              >
+                {submitting
+                  ? 'Calificando...'
+                  : currentQIndex < quiz.questions.length - 1
+                  ? 'Siguiente pregunta →'
+                  : 'Comprobar respuesta'}
+              </button>
+
+              {quizResult && (
+                <button
+                  type="button"
+                  onClick={() => setStep('routes')}
+                  className="px-5 py-3 rounded-full border border-[#DCE0D5] text-xs font-extrabold text-[#122612] cursor-pointer"
+                >
+                  Volver a mis rutas →
+                </button>
+              )}
+            </div>
+          </div>
+
+          {/* Tarjeta Derecha Azul Oceánica: Aprende con cada intento (Mockup 06) */}
+          <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
+            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
+              <h3 className="text-xl font-extrabold text-[#122612]">Aprende con cada intento</h3>
+              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+                Una respuesta es una oportunidad para entender mejor el concepto.
+              </p>
+            </div>
+            <div className="relative z-10 flex justify-center mt-4">
+              <ParrotMascot className="w-36 h-40" pose="flying" />
+            </div>
           </div>
         </div>
       </div>
+    );
+  }
 
-      {/* Columna Derecha: Lector de Lección y Quiz */}
-      <div className="lg:col-span-7 space-y-6">
-        {!selectedLesson ? (
-          <div className="bg-white border border-[#E6E3DC] rounded-3xl p-10 text-center text-slate-500 flex flex-col items-center relative overflow-hidden">
-            <div className="relative z-10 flex flex-col items-center">
-              <BrandMascot className="w-32 h-36 mb-3" />
-              <p className="font-extrabold text-[#141815] text-lg">
-                ¡Elige tu próxima microlección a la izquierda!
-              </p>
-              <p className="text-xs mt-1.5 max-w-md text-slate-600">
-                Estudia conceptos prácticos de ahorro, crédito e inflación en Colombia y gana XP al
-                superar cada quiz.
+  // --- SUBVISTA B: LECTURA DE MICROLECCIÓN (MOCKUP 05-lesson-escritorio) ---
+  if (step === 'lesson' && lesson) {
+    return (
+      <div className="space-y-6">
+        <button
+          type="button"
+          onClick={() => setStep('routes')}
+          className="text-xs font-bold text-[#122612] underline underline-offset-4 cursor-pointer"
+        >
+          ← Volver a las rutas
+        </button>
+
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+            {selectedPathTitle.toUpperCase()} · LECCIÓN {lessonIndex}
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+            {lesson.title}
+          </h1>
+          <p className="text-sm text-[#4B584B] mt-1.5">
+            {lesson.summary || `Lectura de ${lesson.duration_minutes || 2} minutos`}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Tarjeta Izquierda: Contenido de la Microlección (Mockup 05) */}
+          <article className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-6">
+            <div className="text-sm sm:text-base text-[#273427] leading-relaxed whitespace-pre-line">
+              {lesson.content}
+            </div>
+
+            {/* Tarjetas Visuales 50% / 30% / 20% como en el Mockup 05 */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+              <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
+                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
+                  <p className="text-2xl font-extrabold text-[#122612]">50%</p>
+                  <p className="text-xs font-extrabold text-[#122612] mt-1">Necesidades</p>
+                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                    Vivienda, alimentación y transporte.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
+                <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
+                  <p className="text-2xl font-extrabold text-[#122612]">30%</p>
+                  <p className="text-xs font-extrabold text-[#122612] mt-1">Deseos</p>
+                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                    Planes, gustos y entretenimiento.
+                  </p>
+                </div>
+              </div>
+
+              <div className="relative rounded-2xl overflow-hidden p-3.5 min-h-[168px] flex items-end">
+                <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                <div className="relative z-10 bg-white rounded-2xl p-4 w-full">
+                  <p className="text-2xl font-extrabold text-[#122612]">20%</p>
+                  <p className="text-xs font-extrabold text-[#122612] mt-1">Ahorro</p>
+                  <p className="text-[11px] text-[#5A655A] mt-1 leading-snug">
+                    Metas y tranquilidad para el futuro.
+                  </p>
+                </div>
+              </div>
+            </div>
+
+            <PainterlyProgressBar percent={100} variant="ocean" heightClass="h-2" />
+
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={handleCompleteAndContinue}
+              className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+            >
+              {submitting
+                ? 'Guardando avance...'
+                : quiz
+                ? 'Comprobar lo aprendido →'
+                : 'Completar microlección ✓'}
+            </button>
+          </article>
+
+          {/* Tarjeta Derecha Verde Lima: Un consejo a bordo (Mockup 05) */}
+          <div className="lg:col-span-4 relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
+            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
+              <h3 className="text-xl font-extrabold text-[#122612]">Un consejo a bordo</h3>
+              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+                Tus gastos fijos ya forman parte de las necesidades. No los restes dos veces al
+                calcular tu mes en COP.
               </p>
             </div>
+            <div className="relative z-10 flex justify-center mt-4">
+              <ParrotMascot className="w-36 h-40" pose="standing" />
+            </div>
           </div>
-        ) : (
-          <>
-            <article className="bg-white border border-slate-200 rounded-2xl p-6">
-              <div className="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-slate-100">
-                <div>
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-emerald-700">
-                    Microlección
-                  </span>
-                  <h2 className="text-xl font-extrabold text-slate-900">{selectedLesson.title}</h2>
-                </div>
-                <button
-                  type="button"
-                  disabled={submitting}
-                  onClick={handleCompleteLesson}
-                  className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer disabled:opacity-50"
-                >
-                  {selectedLesson.completed ? 'Lección Completada ✓' : 'Marcar como completada'}
-                </button>
-              </div>
-              <div className="mt-4 text-sm text-slate-700 leading-relaxed whitespace-pre-line">
-                {selectedLesson.content}
-              </div>
-            </article>
-
-            {/* Quiz Evaluativo (HU 3.2) */}
-            {quiz && (
-              <section className="bg-white border border-slate-200 rounded-2xl p-6">
-                <div className="flex items-center justify-between mb-4">
-                  <div>
-                    <span className="text-[11px] font-bold uppercase tracking-wider text-amber-700">
-                      Evaluación de Conocimiento (HU 3.2)
-                    </span>
-                    <h3 className="text-lg font-extrabold text-slate-900">{quiz.title}</h3>
-                  </div>
-                  {quiz.passing_score && (
-                    <span className="text-xs font-semibold px-2.5 py-1 rounded-lg bg-slate-100 text-slate-700">
-                      Mínimo: {quiz.passing_score}%
-                    </span>
-                  )}
-                </div>
-
-                <form onSubmit={handleSubmitQuiz} className="space-y-5">
-                  {quiz.questions.map((q, idx) => {
-                    const fb = quizResult?.feedback?.find((item) => item.question_id === q.id);
-                    return (
-                      <div key={q.id} className="p-4 rounded-xl bg-slate-50 border border-slate-200">
-                        <p className="text-sm font-bold text-slate-900 mb-3">
-                          {idx + 1}. {q.prompt || q.question_text}
-                        </p>
-                        <div className="space-y-2">
-                          {q.options.map((opt) => (
-                            <label
-                              key={opt.id}
-                              className="flex items-center gap-2.5 p-2.5 rounded-lg bg-white border border-slate-200 hover:border-emerald-400 text-xs font-medium cursor-pointer"
-                            >
-                              <input
-                                type="radio"
-                                name={q.id}
-                                value={opt.id}
-                                checked={answers[q.id] === opt.id}
-                                onChange={() => setAnswers((prev) => ({ ...prev, [q.id]: opt.id }))}
-                                required
-                              />
-                              <span>{opt.text}</span>
-                            </label>
-                          ))}
-                        </div>
-                        {fb && (
-                          <div
-                            className={`mt-3 p-2.5 rounded-lg text-xs font-medium ${
-                              fb.is_correct
-                                ? 'bg-emerald-50 text-emerald-800 border border-emerald-200'
-                                : 'bg-rose-50 text-rose-800 border border-rose-200'
-                            }`}
-                          >
-                            {fb.is_correct ? '✓ Respuesta correcta. ' : '✕ Respuesta incorrecta. '}
-                            {fb.explanation}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-
-                  <button
-                    type="submit"
-                    disabled={submitting}
-                    className="px-5 py-2.5 rounded-xl bg-slate-900 hover:bg-slate-800 text-white text-xs font-bold cursor-pointer"
-                  >
-                    {submitting ? 'Calificando...' : 'Enviar respuestas del quiz'}
-                  </button>
-                </form>
-              </section>
-            )}
-          </>
-        )}
+        </div>
       </div>
+    );
+  }
+
+  // --- SUBVISTA A: CATÁLOGO DE RUTAS (MOCKUP 04-routes-escritorio) ---
+  return (
+    <div className="space-y-7">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          APRENDER
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+          Una ruta para cada paso.
+        </h1>
+        <p className="text-sm text-[#4B584B] mt-2">
+          Elige un tema y descubre sus microlecciones.
+        </p>
+      </div>
+
+      {loading ? (
+        <p className="text-sm text-[#5A655A]">Cargando rutas de aprendizaje...</p>
+      ) : (
+        <div className="space-y-6">
+          {paths.map((path, pathIdx) => {
+            const moduleLessons = (path.modules || []).reduce<LessonSummary[]>(
+              (acc, m) => acc.concat(m.lessons || []),
+              []
+            );
+            const allLessons = [...(path.lessons || []), ...moduleLessons];
+            const done = allLessons.filter((l) => l.completed).length;
+            const total = allLessons.length || 1;
+            const pct = Math.round((done / total) * 100);
+            const pathNum = pathIdx + 1 < 10 ? `0${pathIdx + 1}` : `${pathIdx + 1}`;
+
+            return (
+              <section
+                key={path.id}
+                className="bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-5"
+              >
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[#122612]">
+                    {pathNum} · {path.title}
+                  </h2>
+
+                  <span className="relative overflow-hidden px-4 py-1.5 rounded-full text-xs font-extrabold text-[#122612]">
+                    {pct >= 100 ? (
+                      <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                    ) : (
+                      <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+                    )}
+                    <span className="relative z-10 bg-white/80 px-2 py-0.5 rounded-full">
+                      {pct >= 100 ? '✓ Completada' : '→ En progreso'}
+                    </span>
+                  </span>
+                </div>
+
+                <PainterlyProgressBar percent={Math.max(12, pct)} variant="ocean" heightClass="h-2.5" />
+
+                <div className="grid grid-cols-1 md:grid-cols-3 gap-4 pt-2">
+                  {allLessons.map((item, idx) => (
+                    <div
+                      key={item.id}
+                      className="border border-[#ECEEE6] rounded-2xl p-5 flex flex-col justify-between bg-[#FAFBF8]/70 hover:border-[#98E665] transition"
+                    >
+                      <div>
+                        <span className="relative inline-block overflow-hidden rounded-full px-3 py-1 text-[11px] font-extrabold text-[#122612] mb-3">
+                          {item.completed ? (
+                            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+                          ) : (
+                            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+                          )}
+                          <span className="relative z-10 bg-white/85 px-2 py-0.5 rounded-full">
+                            {item.completed ? '✓ Completada' : '○ Pendiente'}
+                          </span>
+                        </span>
+
+                        <h3 className="text-base font-extrabold text-[#122612]">{item.title}</h3>
+                        <p className="text-xs text-[#5A655A] mt-1">
+                          {item.duration_minutes || 2} minutos ·{' '}
+                          {item.completed ? 'Completada' : `+${item.xp_reward ?? 50} XP`}
+                        </p>
+                      </div>
+
+                      <button
+                        type="button"
+                        onClick={() => openLesson(item.id, path.title, idx + 1)}
+                        className="mt-5 text-left text-xs font-extrabold text-[#122612] underline underline-offset-4 cursor-pointer"
+                      >
+                        Abrir microlección →
+                      </button>
+                    </div>
+                  ))}
+                </div>
+              </section>
+            );
+          })}
+        </div>
+      )}
     </div>
   );
 }
 
 // ============================================================================
-// 3. PRESUPUESTO EN COP + EXPLICACIÓN IA (HU 2.3, HU 4.4, HU 5.2)
+// 4. MI PRESUPUESTO EN COP + ANÁLISIS IA (MOCKUPS 07-budget Y 08-result)
 // ============================================================================
 
-function BudgetsSection({
+function BudgetExperienceView({
   notify,
 }: {
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
   const now = new Date();
+  const [viewStep, setViewStep] = useState<'form' | 'result'>('form');
   const [rules, setRules] = useState<DistributionRule[]>([]);
   const [budgets, setBudgets] = useState<BudgetRecord[]>([]);
-  const [selectedBudget, setSelectedBudget] = useState<BudgetRecord | null>(null);
-  const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
 
-  const [month, setMonth] = useState<number>(now.getMonth() + 1);
-  const [year, setYear] = useState<number>(now.getFullYear());
-  const [incomeCop, setIncomeCop] = useState<number>(2500000);
+  // Campos inspirados directamente en Mockup 07-budget-escritorio
+  const [incomeCop, setIncomeCop] = useState<number>(2000000);
+  const [rentCop, setRentCop] = useState<number>(500000);
+  const [transportCop, setTransportCop] = useState<number>(150000);
+  const [utilitiesCop, setUtilitiesCop] = useState<number>(100000);
+  const [wantsCop, setWantsCop] = useState<number>(0);
+  const [savingsGoalCop, setSavingsGoalCop] = useState<number>(400000);
   const [ruleId, setRuleId] = useState<string>('');
-  const [items, setItems] = useState<BudgetDraftItem[]>([
-    { name: 'Arriendo y servicios', bucket: 'NEEDS', amount_cop: 1100000 },
-    { name: 'Mercado y transporte', bucket: 'NEEDS', amount_cop: 450000 },
-    { name: 'Salidas y entretenimiento', bucket: 'WANTS', amount_cop: 500000 },
-    { name: 'Fondo de emergencia', bucket: 'SAVINGS', amount_cop: 450000 },
-  ]);
-  const [saving, setSaving] = useState(false);
-  const [aiLoading, setAiLoading] = useState(false);
 
-  const loadData = useCallback(async () => {
-    try {
-      const [rulesRes, budgetsRes] = await Promise.all([
-        apiRequest<DistributionRule[] | { items: DistributionRule[] }>('/distribution-rules'),
-        apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets'),
-      ]);
-      const rList = Array.isArray(rulesRes) ? rulesRes : rulesRes.items || [];
-      const bList = Array.isArray(budgetsRes) ? budgetsRes : budgetsRes.items || [];
-      setRules(rList);
-      if (rList.length > 0 && !ruleId) {
-        setRuleId(rList[0].id);
-      }
-      setBudgets(bList);
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error cargando presupuestos.');
-    }
-  }, [notify, ruleId]);
+  const [savedBudget, setSavedBudget] = useState<BudgetRecord | null>(null);
+  const [aiExplanation, setAiExplanation] = useState<AiExplanation | null>(null);
+  const [saving, setSaving] = useState<boolean>(false);
+  const [aiLoading, setAiLoading] = useState<boolean>(false);
 
   useEffect(() => {
-    loadData();
-  }, [loadData]);
+    let cancelled = false;
+    Promise.all([
+      apiRequest<DistributionRule[] | { items: DistributionRule[] }>('/distribution-rules'),
+      apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets'),
+    ])
+      .then(([rulesRes, budgetsRes]) => {
+        if (cancelled) return;
+        const rList = Array.isArray(rulesRes) ? rulesRes : rulesRes.items || [];
+        const bList = Array.isArray(budgetsRes) ? budgetsRes : budgetsRes.items || [];
+        setRules(rList);
+        if (rList.length > 0) {
+          setRuleId((prev) => prev || rList[0].id);
+        }
+        setBudgets(bList);
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          notify('err', err instanceof Error ? err.message : 'Error cargando presupuestos.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [notify]);
 
-  const activeRule = useMemo(() => rules.find((r) => r.id === ruleId), [rules, ruleId]);
+  const activeRule = useMemo<DistributionRule>(() => {
+    return (
+      rules.find((r) => r.id === ruleId) || {
+        id: ruleId || 'default',
+        name: '50 / 30 / 20',
+        needs_pct: 50,
+        wants_pct: 30,
+        savings_pct: 20,
+      }
+    );
+  }, [rules, ruleId]);
 
-  const totals = useMemo(() => {
-    const needs = items
-      .filter((i) => i.bucket === 'NEEDS')
-      .reduce((acc, i) => acc + (Number(i.amount_cop) || 0), 0);
-    const wants = items
-      .filter((i) => i.bucket === 'WANTS')
-      .reduce((acc, i) => acc + (Number(i.amount_cop) || 0), 0);
-    const savings = items
-      .filter((i) => i.bucket === 'SAVINGS')
-      .reduce((acc, i) => acc + (Number(i.amount_cop) || 0), 0);
-    return { needs, wants, savings, total: needs + wants + savings };
-  }, [items]);
+  const fixedNeedsTotal = (Number(rentCop) || 0) + (Number(transportCop) || 0) + (Number(utilitiesCop) || 0);
+  const needsTarget = Math.round((incomeCop * activeRule.needs_pct) / 100);
+  const wantsTarget = Math.round((incomeCop * activeRule.wants_pct) / 100);
+  const savingsTarget = Math.round((incomeCop * activeRule.savings_pct) / 100);
 
-  const handleCreateBudget = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const handleSavePlan = async () => {
     setSaving(true);
     try {
+      const items: BudgetDraftItem[] = [
+        { name: 'Arriendo', bucket: 'NEEDS', amount_cop: Math.round(rentCop) },
+        { name: 'Transporte', bucket: 'NEEDS', amount_cop: Math.round(transportCop) },
+        { name: 'Servicios', bucket: 'NEEDS', amount_cop: Math.round(utilitiesCop) },
+      ];
+      if (wantsCop > 0) {
+        items.push({ name: 'Deseos y entretenimiento', bucket: 'WANTS', amount_cop: Math.round(wantsCop) });
+      }
+      if (savingsGoalCop > 0) {
+        items.push({ name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: Math.round(savingsGoalCop) });
+      }
+
       const created = await apiRequest<BudgetRecord>('/budgets', {
         method: 'POST',
         body: JSON.stringify({
-          month,
-          year,
+          month: now.getMonth() + 1,
+          year: now.getFullYear(),
           monthly_income_cop: Math.round(incomeCop),
-          rule_id: ruleId,
-          items: items.map((i) => ({
-            ...i,
-            amount_cop: Math.round(Number(i.amount_cop) || 0),
-          })),
+          rule_id: activeRule.id,
+          items,
         }),
       });
-      setSelectedBudget(created);
-      setAiExplanation(null);
-      notify('ok', 'Presupuesto en COP guardado correctamente.');
-      loadData();
+      setSavedBudget(created);
+      notify('ok', '¡Plan de presupuesto guardado en PostgreSQL!');
+      apiRequest<BudgetRecord[] | { items: BudgetRecord[] }>('/budgets')
+        .then((res) => setBudgets(Array.isArray(res) ? res : res.items || []))
+        .catch(() => {});
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo guardar el presupuesto.');
+      notify('err', err instanceof Error ? err.message : 'No se pudo guardar el plan (verifica si ya existe este mes).');
     } finally {
       setSaving(false);
     }
   };
 
-  const handleInspectBudget = async (b: BudgetRecord) => {
-    setAiExplanation(null);
-    try {
-      const detail = await apiRequest<BudgetRecord>(`/budgets/${b.id}`);
-      setSelectedBudget(detail);
-      try {
-        const existingAi = await apiRequest<AiExplanation>(`/budgets/${b.id}/ai-explanation`);
-        if (existingAi && existingAi.summary) {
-          setAiExplanation(existingAi);
-        }
-      } catch {
-        // Aún no tiene explicación generada
-      }
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error consultando presupuesto.');
-    }
-  };
-
-  const handleGenerateAi = async () => {
-    if (!selectedBudget) return;
+  const handleAnalyzeWithAi = async () => {
+    let targetBudget = savedBudget || budgets[0] || null;
     setAiLoading(true);
     try {
-      const explanation = await apiRequest<AiExplanation>(
-        `/budgets/${selectedBudget.id}/ai-explanation`,
+      if (!targetBudget) {
+        const created = await apiRequest<BudgetRecord>('/budgets', {
+          method: 'POST',
+          body: JSON.stringify({
+            month: now.getMonth() + 1,
+            year: now.getFullYear(),
+            monthly_income_cop: Math.round(incomeCop),
+            rule_id: activeRule.id,
+            items: [
+              { name: 'Arriendo', bucket: 'NEEDS', amount_cop: Math.round(rentCop) },
+              { name: 'Transporte', bucket: 'NEEDS', amount_cop: Math.round(transportCop) },
+              { name: 'Servicios', bucket: 'NEEDS', amount_cop: Math.round(utilitiesCop) },
+              { name: 'Meta de ahorro', bucket: 'SAVINGS', amount_cop: Math.round(savingsGoalCop) },
+            ],
+          }),
+        });
+        targetBudget = created;
+        setSavedBudget(created);
+      }
+
+      const aiRes = await apiRequest<AiExplanation>(
+        `/budgets/${targetBudget.id}/ai-explanation`,
         { method: 'POST' }
       );
-      setAiExplanation(explanation);
-      notify('ok', `Análisis financiero generado (${explanation.source}).`);
+      setAiExplanation(aiRes);
+      notify('ok', `Análisis IA generado (${aiRes.source}).`);
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo generar el análisis IA.');
+      notify('err', err instanceof Error ? err.message : 'No se pudo generar el análisis con IA.');
     } finally {
       setAiLoading(false);
     }
   };
 
-  return (
-    <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-      {/* Formulario Planificador Mensual COP (HU 4.4) */}
-      <div className="lg:col-span-7 bg-white border border-slate-200 rounded-2xl p-6">
-        <h2 className="text-lg font-extrabold text-slate-900">
-          Planificador de Presupuesto en COP (HU 4.4)
-        </h2>
-        <p className="text-xs text-slate-500 mt-1">
-          Calcula tu distribución en pesos colombianos sin errores de redondeo y detecta déficits.
-        </p>
+  // --- PANTALLA RESULTADO (MOCKUP 08-result-escritorio) ---
+  if (viewStep === 'result') {
+    const needsFillPct = needsTarget > 0 ? Math.min(100, Math.round((fixedNeedsTotal / needsTarget) * 100)) : 0;
+    const wantsFillPct = wantsTarget > 0 ? Math.min(100, Math.round((wantsCop / wantsTarget) * 100)) : 0;
+    const savingsFillPct = savingsTarget > 0 ? Math.min(100, Math.round((savingsGoalCop / savingsTarget) * 100)) : 0;
+    const coversFixed = fixedNeedsTotal <= needsTarget;
 
-        <form onSubmit={handleCreateBudget} className="mt-5 space-y-4">
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
+    return (
+      <div className="space-y-7">
+        <div>
+          <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+            MI PRESUPUESTO
+          </p>
+          <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+            Así se distribuye tu mes.
+          </h1>
+          <p className="text-sm text-[#4B584B] mt-2">
+            Ingreso mensual: {formatCOP(incomeCop)} · Regla {activeRule.needs_pct} /{' '}
+            {activeRule.wants_pct} / {activeRule.savings_pct}
+          </p>
+        </div>
+
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+          {/* Tarjeta Izquierda: Dona 100% + Desglose (Mockup 08) */}
+          <div className="lg:col-span-5 bg-white border border-[#E6E8DF] rounded-3xl p-7 space-y-6">
+            {/* Gráfico de Dona con Segmentos Pictóricos */}
+            <div className="relative w-52 h-52 mx-auto flex items-center justify-center">
+              <div
+                className="w-full h-full rounded-full"
+                style={{
+                  background: `conic-gradient(#15803D 0% ${activeRule.needs_pct}%, #0284C7 ${activeRule.needs_pct}% ${
+                    activeRule.needs_pct + activeRule.wants_pct
+                  }%, #A3E635 ${activeRule.needs_pct + activeRule.wants_pct}% 100%)`,
+                }}
+              />
+              <div className="w-32 h-32 rounded-full bg-white flex flex-col items-center justify-center shadow-inner">
+                <span className="text-3xl font-extrabold text-[#122612]">100%</span>
+                <span className="text-[11px] text-[#5A655A]">de tu ingreso</span>
+              </div>
+              <span className="absolute top-3 left-6 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+                {activeRule.wants_pct}%
+              </span>
+              <span className="absolute top-5 right-3 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+                {activeRule.savings_pct}%
+              </span>
+              <span className="absolute bottom-2 bg-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold shadow-xs">
+                {activeRule.needs_pct}%
+              </span>
+            </div>
+
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Mes (1-12)</label>
+              <h2 className="text-xl font-extrabold text-[#122612] leading-tight">
+                Tu dinero,
+                <br />
+                con un propósito.
+              </h2>
+
+              <div className="mt-4 space-y-2 text-xs font-bold">
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 rounded-full bg-[#EEF9E6] text-[#184418]">
+                    {activeRule.needs_pct}%
+                  </span>
+                  <span>Necesidades</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 rounded-full bg-[#E0F2FE] text-[#075985]">
+                    {activeRule.wants_pct}%
+                  </span>
+                  <span>Deseos</span>
+                </div>
+                <div className="flex items-center gap-3">
+                  <span className="px-2.5 py-1 rounded-full bg-[#FEF9C3] text-[#854D0E]">
+                    {activeRule.savings_pct}%
+                  </span>
+                  <span>Ahorro</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 pt-2">
+              <ParrotMascot className="w-20 h-20 shrink-0" pose="flying" />
+              <p className="text-xs text-[#5A655A] font-medium">Tu plan ya tiene un rumbo.</p>
+            </div>
+          </div>
+
+          {/* Tarjeta Derecha: Un vistazo a cada categoría (Mockup 08) */}
+          <div className="lg:col-span-7 bg-white border border-[#E6E8DF] rounded-3xl p-7 space-y-6">
+            <h2 className="text-xl font-extrabold text-[#122612]">Un vistazo a cada categoría</h2>
+
+            {/* Categoría 1: Necesidades */}
+            <div className="space-y-2 pb-4 border-b border-[#ECEEE6]">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-extrabold text-[#122612]">
+                  Necesidades · {activeRule.needs_pct}%
+                </span>
+                <span className="text-lg font-extrabold text-[#122612]">
+                  {formatCOP(needsTarget)}
+                </span>
+              </div>
+              <PainterlyProgressBar percent={needsFillPct} variant="lime" heightClass="h-2.5" />
+              <p className="text-xs text-[#5A655A]">
+                Gastos fijos {formatCOP(fixedNeedsTotal)} · Disponible{' '}
+                {formatCOP(Math.max(0, needsTarget - fixedNeedsTotal))}
+              </p>
+            </div>
+
+            {/* Categoría 2: Deseos */}
+            <div className="space-y-2 pb-4 border-b border-[#ECEEE6]">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-extrabold text-[#122612]">
+                  Deseos · {activeRule.wants_pct}%
+                </span>
+                <span className="text-lg font-extrabold text-[#122612]">
+                  {formatCOP(wantsTarget)}
+                </span>
+              </div>
+              <PainterlyProgressBar percent={wantsFillPct} variant="ocean" heightClass="h-2.5" />
+              <p className="text-xs text-[#5A655A]">
+                Gastos registrados {formatCOP(wantsCop)} · Disponible{' '}
+                {formatCOP(Math.max(0, wantsTarget - wantsCop))}
+              </p>
+            </div>
+
+            {/* Categoría 3: Ahorro */}
+            <div className="space-y-2">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-extrabold text-[#122612]">
+                  Ahorro · {activeRule.savings_pct}%
+                </span>
+                <span className="text-lg font-extrabold text-[#122612]">
+                  {formatCOP(savingsTarget)}
+                </span>
+              </div>
+              <PainterlyProgressBar percent={savingsFillPct} variant="lime" heightClass="h-2.5" />
+              <p className="text-xs text-[#5A655A]">
+                Meta {formatCOP(savingsGoalCop)} ·{' '}
+                {savingsGoalCop >= savingsTarget ? 'Meta alcanzada' : 'Por debajo de la meta sugerida'}
+              </p>
+            </div>
+
+            {/* Banner Pictórico de Validación (Mockup 08) */}
+            <div className="relative rounded-2xl overflow-hidden p-3">
+              <LimePaintTexture className="absolute inset-0 w-full h-full" />
+              <div className="relative z-10 bg-white rounded-xl px-4 py-3 text-xs sm:text-sm font-semibold text-[#122612]">
+                {coversFixed
+                  ? '✓ Tu plan cubre los gastos fijos registrados.'
+                  : `⚠ Tus gastos fijos superan el tope de Necesidades por ${formatCOP(
+                      fixedNeedsTotal - needsTarget
+                    )}.`}
+              </div>
+            </div>
+
+            {/* Botones de Acción + Análisis IA (HU 5.2) */}
+            <div className="flex flex-wrap items-center gap-3">
+              <button
+                type="button"
+                disabled={saving}
+                onClick={handleSavePlan}
+                className="px-6 py-3 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
+              >
+                {saving ? 'Guardando...' : 'Guardar mi plan'}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => setViewStep('form')}
+                className="px-6 py-3 rounded-full border border-[#DCE0D5] hover:border-[#122612] text-xs sm:text-sm font-extrabold text-[#122612] transition cursor-pointer"
+              >
+                Modificar datos
+              </button>
+
+              <button
+                type="button"
+                disabled={aiLoading}
+                onClick={handleAnalyzeWithAi}
+                className="px-5 py-3 rounded-full bg-[#122612] hover:bg-[#1e3d1e] text-white text-xs sm:text-sm font-extrabold transition cursor-pointer"
+              >
+                {aiLoading ? 'Analizando con IA...' : 'Explicar con IA ✨'}
+              </button>
+            </div>
+
+            {/* Resultado de Explicación IA (HU 5.2) */}
+            {aiExplanation && (
+              <div className="p-5 rounded-2xl bg-[#122612] text-[#F3F6F1] space-y-3 text-xs">
+                <div className="flex items-center justify-between">
+                  <span className="font-extrabold uppercase tracking-wider text-[#98E665]">
+                    Análisis Financiero IA ({aiExplanation.source})
+                  </span>
+                </div>
+                <p className="leading-relaxed text-slate-200">{aiExplanation.summary}</p>
+                {aiExplanation.recommendations?.length > 0 && (
+                  <ul className="space-y-1.5 text-slate-300">
+                    {aiExplanation.recommendations.map((rec, i) => (
+                      <li key={i}>• {rec}</li>
+                    ))}
+                  </ul>
+                )}
+                <p className="text-[10px] text-slate-400 pt-2 border-t border-white/10">
+                  Contenido exclusivamente educativo. No constituye asesoría financiera regulada.
+                </p>
+              </div>
+            )}
+
+            <p className="text-[11px] text-[#7A857A]">
+              Simulación educativa. Los montos no representan movimientos reales de dinero.
+            </p>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // --- PANTALLA FORMULARIO (MOCKUP 07-budget-escritorio) ---
+  return (
+    <div className="space-y-7">
+      <div>
+        <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A] mb-2">
+          MI PRESUPUESTO
+        </p>
+        <h1 className="text-3xl sm:text-4xl font-extrabold text-[#122612] tracking-tight">
+          Tu ingreso, con un plan.
+        </h1>
+        <p className="text-sm text-[#4B584B] mt-2">
+          Ingresa tus datos y elige cómo distribuirlos. Todos los valores están en pesos
+          colombianos.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
+        {/* Tarjeta Izquierda: Formulario COP (Mockup 07) */}
+        <div className="lg:col-span-8 bg-white border border-[#E6E8DF] rounded-3xl p-6 sm:p-8 space-y-5">
+          <div>
+            <label className="block text-xs font-bold text-[#122612] mb-1.5">
+              Ingreso neto mensual
+            </label>
+            <input
+              type="number"
+              min={1}
+              step={10000}
+              value={incomeCop}
+              onChange={(e) => setIncomeCop(Number(e.target.value))}
+              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm font-semibold focus:outline-none focus:border-[#65A30D]"
+            />
+          </div>
+
+          <h2 className="text-lg font-extrabold text-[#122612] pt-1">Gastos fijos mensuales</h2>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                Arriendo · Necesidades
+              </label>
               <input
                 type="number"
-                min={1}
-                max={12}
-                value={month}
-                onChange={(e) => setMonth(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                min={0}
+                step={10000}
+                value={rentCop}
+                onChange={(e) => setRentCop(Number(e.target.value))}
+                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Año</label>
+              <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                Transporte · Necesidades
+              </label>
               <input
                 type="number"
-                min={2024}
-                max={2035}
-                value={year}
-                onChange={(e) => setYear(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm"
+                min={0}
+                step={10000}
+                value={transportCop}
+                onChange={(e) => setTransportCop(Number(e.target.value))}
+                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+              />
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                Servicios · Necesidades
+              </label>
+              <input
+                type="number"
+                min={0}
+                step={10000}
+                value={utilitiesCop}
+                onChange={(e) => setUtilitiesCop(Number(e.target.value))}
+                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
               />
             </div>
             <div>
-              <label className="block text-xs font-bold text-slate-700 mb-1">Ingreso Mensual (COP)</label>
+              <label className="block text-xs font-bold text-[#122612] mb-1.5">
+                Deseos / Entretenimiento (opcional)
+              </label>
               <input
                 type="number"
-                min={1}
-                step={1000}
-                value={incomeCop}
-                onChange={(e) => setIncomeCop(Number(e.target.value))}
-                className="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm font-semibold"
+                min={0}
+                step={10000}
+                value={wantsCop}
+                onChange={(e) => setWantsCop(Number(e.target.value))}
+                className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
               />
             </div>
           </div>
 
           <div>
-            <label className="block text-xs font-bold text-slate-700 mb-1">
-              Regla de Distribución Porcentual
+            <label className="block text-xs font-bold text-[#122612] mb-1.5">
+              Meta de ahorro (opcional)
+            </label>
+            <input
+              type="number"
+              min={0}
+              step={10000}
+              value={savingsGoalCop}
+              onChange={(e) => setSavingsGoalCop(Number(e.target.value))}
+              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] text-sm"
+            />
+          </div>
+
+          <div>
+            <label className="block text-xs font-bold text-[#122612] mb-1.5">
+              Regla de distribución
             </label>
             <select
               value={ruleId}
               onChange={(e) => setRuleId(e.target.value)}
-              className="w-full px-3 py-2.5 rounded-xl border border-slate-300 text-sm bg-white"
+              className="w-full px-4 py-3 rounded-2xl border border-[#DCE0D5] bg-white text-sm font-semibold"
             >
+              {rules.length === 0 && (
+                <option value="default">50 / 30 / 20</option>
+              )}
               {rules.map((r) => (
                 <option key={r.id} value={r.id}>
-                  {r.name} ({r.needs_pct}% Necesidades / {r.wants_pct}% Gustos / {r.savings_pct}% Ahorro)
+                  {r.needs_pct} / {r.wants_pct} / {r.savings_pct} — {r.name}
                 </option>
               ))}
             </select>
           </div>
 
-          {/* Vista previa de topes recomendados */}
-          {activeRule && (
-            <div className="grid grid-cols-3 gap-2.5 p-3 rounded-xl bg-slate-50 border border-slate-200 text-xs">
-              <div>
-                <span className="text-slate-500">Tope Necesidades ({activeRule.needs_pct}%)</span>
-                <p className="font-bold text-slate-900">
-                  {formatCOP((incomeCop * activeRule.needs_pct) / 100)}
-                </p>
-                <p className="text-[11px] text-emerald-700">Asignado: {formatCOP(totals.needs)}</p>
-              </div>
-              <div>
-                <span className="text-slate-500">Tope Gustos ({activeRule.wants_pct}%)</span>
-                <p className="font-bold text-slate-900">
-                  {formatCOP((incomeCop * activeRule.wants_pct) / 100)}
-                </p>
-                <p className="text-[11px] text-amber-700">Asignado: {formatCOP(totals.wants)}</p>
-              </div>
-              <div>
-                <span className="text-slate-500">Meta Ahorro ({activeRule.savings_pct}%)</span>
-                <p className="font-bold text-slate-900">
-                  {formatCOP((incomeCop * activeRule.savings_pct) / 100)}
-                </p>
-                <p className="text-[11px] text-sky-700">Asignado: {formatCOP(totals.savings)}</p>
-              </div>
+          {/* Banner Pictórico Amarillo-Verde (Mockup 07) */}
+          <div className="relative rounded-2xl overflow-hidden p-4">
+            <LimePaintTexture className="absolute inset-0 w-full h-full" />
+            <div className="relative z-10">
+              <p className="text-xs sm:text-sm font-extrabold text-[#122612]">
+                Necesidades {activeRule.needs_pct}% · Deseos {activeRule.wants_pct}% · Ahorro{' '}
+                {activeRule.savings_pct}%
+              </p>
+              <p className="text-[11px] text-[#273427] mt-0.5">
+                Tus gastos fijos se incluyen dentro de su categoría.
+              </p>
             </div>
-          )}
-
-          {/* Rubros del Presupuesto */}
-          <div className="space-y-2">
-            <div className="flex items-center justify-between">
-              <span className="text-xs font-bold text-slate-700">Rubros planeados</span>
-              <button
-                type="button"
-                onClick={() =>
-                  setItems((prev) => [...prev, { name: 'Nuevo rubro', bucket: 'NEEDS', amount_cop: 100000 }])
-                }
-                className="text-xs font-bold text-emerald-700 underline cursor-pointer"
-              >
-                + Agregar rubro
-              </button>
-            </div>
-
-            {items.map((item, idx) => (
-              <div key={idx} className="grid grid-cols-12 gap-2 items-center">
-                <input
-                  type="text"
-                  value={item.name}
-                  onChange={(e) => {
-                    const copy = [...items];
-                    copy[idx] = { ...copy[idx], name: e.target.value };
-                    setItems(copy);
-                  }}
-                  className="col-span-5 px-3 py-2 rounded-xl border border-slate-300 text-xs"
-                />
-                <select
-                  value={item.bucket}
-                  onChange={(e) => {
-                    const copy = [...items];
-                    copy[idx] = {
-                      ...copy[idx],
-                      bucket: e.target.value as 'NEEDS' | 'WANTS' | 'SAVINGS',
-                    };
-                    setItems(copy);
-                  }}
-                  className="col-span-4 px-2.5 py-2 rounded-xl border border-slate-300 text-xs bg-white"
-                >
-                  <option value="NEEDS">Necesidades</option>
-                  <option value="WANTS">Gustos</option>
-                  <option value="SAVINGS">Ahorro</option>
-                </select>
-                <input
-                  type="number"
-                  step={1000}
-                  value={item.amount_cop}
-                  onChange={(e) => {
-                    const copy = [...items];
-                    copy[idx] = { ...copy[idx], amount_cop: Number(e.target.value) };
-                    setItems(copy);
-                  }}
-                  className="col-span-3 px-2.5 py-2 rounded-xl border border-slate-300 text-xs font-semibold"
-                />
-              </div>
-            ))}
           </div>
 
           <button
-            type="submit"
-            disabled={saving}
-            className="w-full py-3 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer disabled:opacity-50"
+            type="button"
+            onClick={() => setViewStep('result')}
+            className="px-6 py-3.5 rounded-full bg-[#98E665] hover:bg-[#89dc52] text-[#122612] font-extrabold text-xs sm:text-sm transition cursor-pointer"
           >
-            {saving ? 'Guardando...' : `Guardar presupuesto (${formatCOP(totals.total)})`}
+            Calcular mi presupuesto →
           </button>
-        </form>
-      </div>
-
-      {/* Historial de Presupuestos y Análisis con IA (HU 2.3 & HU 5.2) */}
-      <div className="lg:col-span-5 space-y-5">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <h3 className="text-base font-extrabold text-slate-900">Mis Presupuestos Guardados (HU 2.3)</h3>
-          <div className="mt-3 space-y-2">
-            {budgets.length === 0 && (
-              <p className="text-xs text-slate-500">Aún no tienes presupuestos registrados.</p>
-            )}
-            {budgets.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                onClick={() => handleInspectBudget(b)}
-                className={`w-full text-left p-3 rounded-xl border text-xs flex items-center justify-between transition cursor-pointer ${
-                  selectedBudget?.id === b.id
-                    ? 'border-emerald-600 bg-emerald-50/70'
-                    : 'border-slate-200 hover:border-slate-300'
-                }`}
-              >
-                <div>
-                  <p className="font-bold text-slate-900">
-                    Periodo {String(b.month).padStart(2, '0')}/{b.year}
-                  </p>
-                  <p className="text-slate-500">Ingreso: {formatCOP(b.monthly_income_cop)}</p>
-                </div>
-                <span className="font-bold text-emerald-700">Ver análisis →</span>
-              </button>
-            ))}
-          </div>
         </div>
 
-        {/* Tarjeta Explicación IA (HU 5.2) */}
-        {selectedBudget && (
-          <div className="bg-slate-900 text-white rounded-2xl p-5 space-y-4">
-            <div className="flex items-start justify-between gap-2">
-              <div>
-                <p className="text-[11px] uppercase tracking-wider font-bold text-emerald-400">
-                  Asistente Educativo IA (HU 5.2)
-                </p>
-                <h4 className="text-base font-extrabold">
-                  Diagnóstico {String(selectedBudget.month).padStart(2, '0')}/{selectedBudget.year}
-                </h4>
-              </div>
-              <button
-                type="button"
-                disabled={aiLoading}
-                onClick={handleGenerateAi}
-                className="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-extrabold cursor-pointer disabled:opacity-50"
-              >
-                {aiLoading ? 'Analizando...' : 'Analizar con IA'}
-              </button>
-            </div>
-
-            {selectedBudget.alerts && selectedBudget.alerts.length > 0 && (
-              <div className="p-3 rounded-xl bg-rose-950/70 border border-rose-800 text-xs text-rose-200 space-y-1">
-                <p className="font-bold">Alertas de déficit detectadas:</p>
-                {selectedBudget.alerts.map((al, i) => (
-                  <p key={i}>• {al}</p>
-                ))}
-              </div>
-            )}
-
-            {aiExplanation ? (
-              <div className="space-y-3 text-xs">
-                <div className="flex items-center gap-2">
-                  <span className="px-2 py-0.5 rounded bg-slate-800 text-emerald-300 font-mono text-[10px]">
-                    Motor: {aiExplanation.source}
-                  </span>
-                </div>
-                <p className="text-slate-200 leading-relaxed">{aiExplanation.summary}</p>
-                {aiExplanation.recommendations?.length > 0 && (
-                  <ul className="space-y-1.5 text-slate-300">
-                    {aiExplanation.recommendations.map((rec, i) => (
-                      <li key={i} className="bg-slate-800/70 p-2.5 rounded-lg">
-                        • {rec}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                <p className="text-[10px] text-slate-400 pt-2 border-t border-slate-800">
-                  Aviso legal: Contenido generado con fines exclusivamente educativos financieros; no constituye asesoría de inversión regulada.
-                </p>
-              </div>
-            ) : (
-              <p className="text-xs text-slate-400">
-                Haz clic en <strong>Analizar con IA</strong> para recibir recomendaciones personalizadas sobre tu distribución en COP.
+        {/* Tarjeta Derecha Azul Oceánica: Tu mapa financiero (Mockup 07) */}
+        <div className="lg:col-span-4 space-y-5">
+          <div className="relative rounded-[28px] overflow-hidden p-6 flex flex-col justify-between min-h-[380px]">
+            <OceanPaintTexture className="absolute inset-0 w-full h-full" />
+            <div className="relative z-10 bg-white rounded-3xl p-6 shadow-xs">
+              <h3 className="text-xl font-extrabold text-[#122612]">Tu mapa financiero</h3>
+              <p className="text-xs sm:text-sm text-[#4B584B] mt-2 leading-relaxed">
+                Crear un presupuesto es decidir qué quieres que haga tu dinero.
               </p>
-            )}
+            </div>
+            <div className="relative z-10 flex justify-center mt-4">
+              <ParrotMascot className="w-36 h-40" pose="flying" />
+            </div>
           </div>
-        )}
+
+          {/* Historial de planes guardados (HU 2.3) */}
+          {budgets.length > 0 && (
+            <div className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-2.5">
+              <h4 className="text-xs font-extrabold uppercase tracking-wider text-[#5A655A]">
+                Planes guardados ({budgets.length})
+              </h4>
+              {budgets.map((b) => (
+                <button
+                  key={b.id}
+                  type="button"
+                  onClick={() => {
+                    setIncomeCop(b.monthly_income_cop);
+                    setSavedBudget(b);
+                    setViewStep('result');
+                  }}
+                  className="w-full text-left p-3 rounded-2xl border border-[#ECEEE6] hover:border-[#98E665] text-xs flex items-center justify-between cursor-pointer"
+                >
+                  <span className="font-bold">
+                    Mes {b.month < 10 ? `0${b.month}` : b.month}/{b.year}
+                  </span>
+                  <span className="font-extrabold text-[#2F6B1E]">
+                    {formatCOP(b.monthly_income_cop)} →
+                  </span>
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
       </div>
     </div>
   );
 }
 
 // ============================================================================
-// 4. SIMULADOR FINANCIERO DE 30 DÍAS (HU 4.1, HU 4.2, HU 4.3)
+// 5. SIMULACIÓN FINANCIERA EN MODO OSCURO (MOCKUP 09-simulation-escritorio)
 // ============================================================================
 
-function SimulatorSection({
+function SimulatorDarkView({
   onRewardsEarned,
   notify,
 }: {
@@ -1770,30 +2471,20 @@ function SimulatorSection({
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
   const [scenarios, setScenarios] = useState<SimulationScenario[]>([]);
+  const [selectedScenarioId, setSelectedScenarioId] = useState<string>('');
   const [simulation, setSimulation] = useState<SimulationState | null>(null);
   const [summary, setSummary] = useState<SimulationSummary | null>(null);
-  const [loading, setLoading] = useState(false);
+  const [loading, setLoading] = useState<boolean>(false);
 
-  useEffect(() => {
-    apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios')
-      .then((res) => {
-        setScenarios(Array.isArray(res) ? res : res.items || []);
-      })
-      .catch((err) => {
-        notify('err', err instanceof Error ? err.message : 'Error cargando escenarios.');
-      });
-  }, [notify]);
-
-  const startSimulation = async (scenarioId: string) => {
+  const startScenario = async (scId: string) => {
     setLoading(true);
     setSummary(null);
     try {
       const created = await apiRequest<SimulationState>('/simulations', {
         method: 'POST',
-        body: JSON.stringify({ scenario_id: scenarioId }),
+        body: JSON.stringify({ scenario_id: scId }),
       });
       setSimulation(created);
-      notify('ok', 'Simulación de 30 días iniciada en el Día 1.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'No se pudo iniciar la simulación.');
     } finally {
@@ -1801,7 +2492,37 @@ function SimulatorSection({
     }
   };
 
-  const sendDecision = async (choiceValue: string) => {
+  useEffect(() => {
+    let cancelled = false;
+    apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios')
+      .then((res) => {
+        if (cancelled) return null;
+        const list = Array.isArray(res) ? res : res.items || [];
+        setScenarios(list);
+        if (list.length === 0) return null;
+        const firstId = list[0].id;
+        setSelectedScenarioId(firstId);
+        return apiRequest<SimulationState>('/simulations', {
+          method: 'POST',
+          body: JSON.stringify({ scenario_id: firstId }),
+        });
+      })
+      .then((created) => {
+        if (!cancelled && created) {
+          setSimulation(created);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          notify('err', err instanceof Error ? err.message : 'Error cargando escenarios.');
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [notify]);
+
+  const handleDecision = async (choiceCode: string) => {
     if (!simulation) return;
     setLoading(true);
     try {
@@ -1811,13 +2532,17 @@ function SimulatorSection({
           method: 'POST',
           body: JSON.stringify({
             day: simulation.current_day,
-            choice: choiceValue,
+            choice: choiceCode,
           }),
         }
       );
       setSimulation(updated);
 
-      if (updated.current_day > 30 || updated.status === 'COMPLETED' || updated.status === 'FAILED') {
+      if (
+        updated.current_day > 30 ||
+        updated.status === 'COMPLETED' ||
+        updated.status === 'FAILED'
+      ) {
         const finalSummary = await apiRequest<SimulationSummary>(
           `/simulations/${updated.id}/summary`
         );
@@ -1825,583 +2550,548 @@ function SimulatorSection({
         onRewardsEarned();
       }
     } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error al registrar decisión diaria.');
+      notify('err', err instanceof Error ? err.message : 'Error registrando decisión.');
     } finally {
       setLoading(false);
     }
   };
 
-  const fetchSummary = async () => {
-    if (!simulation) return;
-    setLoading(true);
-    try {
-      const res = await apiRequest<SimulationSummary>(`/simulations/${simulation.id}/summary`);
-      setSummary(res);
-      onRewardsEarned();
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Aún no puedes consultar el resumen.');
-    } finally {
-      setLoading(false);
-    }
-  };
+  const activeScenario = scenarios.find((s) => s.id === selectedScenarioId);
+  const baseIncome = activeScenario?.initial_balance_cop || 2000000;
+  const currentBalance = simulation?.balance_cop ?? baseIncome;
+  const currentSavings = simulation?.savings_cop ?? 800000;
+  const currentDebt = simulation?.debt_cop ?? 0;
+  const wellbeing = simulation?.wellbeing_score ?? 70;
+  const estimatedExpenses = Math.max(0, baseIncome - currentBalance);
+  const expenseRatio = baseIncome > 0 ? Math.min(100, Math.round((estimatedExpenses / baseIncome) * 100)) : 0;
 
-  const defaultOptions: SimulationChoiceOption[] = [
-    { choice: 'SAVE', label: 'Priorizar ahorro y evitar gasto impulsivo' },
-    { choice: 'BALANCED', label: 'Mantener gasto moderado planificado' },
-    { choice: 'SPEND', label: 'Asumir el gasto inmediato con liquidez/crédito' },
+  const fallbackOptions: SimulationChoiceOption[] = [
+    {
+      choice: 'SAVE',
+      label: 'Sacarlo de tu ingreso / priorizar liquidez',
+      description: 'Ajustas tu flujo mensual inmediato para no tocar el ahorro.',
+      impacts: ['Liquidez controlada', 'Ahorro protegido'],
+    },
+    {
+      choice: 'BALANCED',
+      label: 'Pagarlo recortando gastos variables',
+      description: 'Reacomodas el mes y recortas salidas: el gasto se mantiene bajo control.',
+      impacts: ['Gasto equilibrado', 'Bienestar -5'],
+    },
+    {
+      choice: 'SPEND',
+      label: 'Asumirlo con ahorro o crédito',
+      description: 'Cubres el imprevisto de inmediato pero reduces tus reservas.',
+      impacts: ['Reserva -COP', 'Deuda / Riesgo'],
+    },
   ];
 
-  const activeOptions =
+  const options =
     simulation?.daily_event?.options && simulation.daily_event.options.length > 0
       ? simulation.daily_event.options
-      : defaultOptions;
+      : fallbackOptions;
 
   return (
     <div className="space-y-6">
-      {!simulation ? (
-        <div className="bg-white border border-slate-200 rounded-2xl p-6">
-          <h2 className="text-lg font-extrabold text-slate-900">
-            Simulador de Decisiones Financieras — 30 Días (HU 4.1)
-          </h2>
-          <p className="text-xs text-slate-500 mt-1">
-            Elige un escenario económico y gestiona tu liquidez, ahorro y deuda jornada tras jornada.
+      {/* Cabecera Oscura (Mockup 09-simulation-escritorio) */}
+      <div className="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <h1 className="text-3xl sm:text-5xl font-extrabold text-white tracking-tight">
+            {activeScenario?.title || 'Un mes, tres imprevistos.'}
+          </h1>
+          <p className="text-sm text-[#A5B6A5] mt-2">
+            Decide de dónde sale el dinero y mira cómo cambia tu mes. Montos en pesos colombianos.
           </p>
+        </div>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4 mt-5">
-            {scenarios.map((sc, idx) => (
-              <div
-                key={sc.id}
-                className="border border-slate-200 rounded-2xl p-5 flex flex-col justify-between bg-slate-50/50 hover:border-emerald-400 transition"
-              >
-                <div>
-                  <div className="mb-3">
-                    <ScenarioIllustration index={idx} />
-                  </div>
-                  <span className="text-[11px] font-bold uppercase text-amber-700">
-                    {sc.difficulty || 'Escenario Mensual'}
-                  </span>
-                  <h3 className="text-base font-extrabold text-slate-900 mt-1">{sc.title}</h3>
-                  <p className="text-xs text-slate-600 mt-2 leading-relaxed">{sc.description}</p>
-                  {sc.initial_balance_cop !== undefined && (
-                    <p className="text-xs font-bold text-emerald-700 mt-3">
-                      Liquidez inicial: {formatCOP(sc.initial_balance_cop)}
-                    </p>
-                  )}
-                </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => startSimulation(sc.id)}
-                  className="mt-4 w-full py-2.5 rounded-xl bg-slate-900 hover:bg-emerald-600 text-white text-xs font-bold transition cursor-pointer"
-                >
-                  Iniciar simulación →
-                </button>
-              </div>
+        {scenarios.length > 1 && (
+          <select
+            value={selectedScenarioId}
+            onChange={(e) => {
+              setSelectedScenarioId(e.target.value);
+              startScenario(e.target.value);
+            }}
+            className="px-4 py-2 rounded-full bg-[#152415] border border-[#2A3F2A] text-xs font-bold text-white"
+          >
+            {scenarios.map((sc) => (
+              <option key={sc.id} value={sc.id}>
+                Escenario: {sc.title}
+              </option>
             ))}
+          </select>
+        )}
+      </div>
+
+      {/* Grilla 4 / 8 Columnas (Mockup 09) */}
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-stretch">
+        {/* Panel Izquierdo Oscuro: "Tu mes" (5 indicadores) */}
+        <div className="lg:col-span-4 bg-[#132113] border border-[#243824] rounded-3xl p-5 flex flex-col justify-between space-y-3.5">
+          <div className="flex items-center justify-between">
+            <div>
+              <h2 className="text-lg font-extrabold text-white">Tu mes</h2>
+              <p className="text-xs text-[#8FA18F]">Así vas en este momento.</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#1E311E] border border-[#2F492F] text-[11px] font-bold text-[#D6E5D6]">
+              Día {Math.min(simulation?.current_day || 1, 30)} · de 30
+            </span>
+          </div>
+
+          {/* 1. Ingresos / Liquidez */}
+          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+            <div>
+              <p className="text-sm font-extrabold text-white">Liquidez</p>
+              <p className="text-[11px] text-[#8FA18F]">Lo que tienes disponible</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#1B3A1E] text-[#86EFAC] text-xs font-extrabold">
+              +{formatCOP(currentBalance)}
+            </span>
+          </div>
+
+          {/* 2. Gastos */}
+          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] space-y-2">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm font-extrabold text-white">Gastos</p>
+                <p className="text-[11px] text-[#8FA18F]">Lo que has usado este mes</p>
+              </div>
+              <span className="px-3 py-1 rounded-full bg-[#162C46] text-[#93C5FD] text-xs font-extrabold">
+                -{formatCOP(estimatedExpenses)}
+              </span>
+            </div>
+            <PainterlyProgressBar percent={expenseRatio} variant="ocean" heightClass="h-2" darkTrack />
+            <div className="flex justify-between text-[10px] text-[#8FA18F]">
+              <span>{expenseRatio}%</span>
+              <span>de tu base inicial</span>
+            </div>
+          </div>
+
+          {/* 3. Ahorros */}
+          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+            <div>
+              <p className="text-sm font-extrabold text-white">Ahorros</p>
+              <p className="text-[11px] text-[#8FA18F]">Tu fondo guardado</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#1E2E1E] text-white text-xs font-extrabold">
+              {formatCOP(currentSavings)}
+            </span>
+          </div>
+
+          {/* 4. Deuda / Inversión */}
+          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] flex items-center justify-between">
+            <div>
+              <p className="text-sm font-extrabold text-white">Deuda vigente</p>
+              <p className="text-[11px] text-[#8FA18F]">Compromisos acumulados</p>
+            </div>
+            <span className="px-3 py-1 rounded-full bg-[#98E665] text-[#122612] text-xs font-extrabold">
+              {formatCOP(currentDebt)}
+            </span>
+          </div>
+
+          {/* 5. Diversión / Bienestar */}
+          <div className="p-3.5 rounded-2xl bg-[#101C10] border border-[#223522] space-y-2">
+            <div>
+              <p className="text-sm font-extrabold text-white">Bienestar</p>
+              <p className="text-[11px] text-[#8FA18F]">Qué tan bien la estás pasando</p>
+            </div>
+            <PainterlyProgressBar percent={wellbeing} variant="lime" heightClass="h-2" darkTrack />
+            <div className="flex justify-between text-[10px] text-[#8FA18F]">
+              <span>Bajo</span>
+              <span>{wellbeing}%</span>
+            </div>
+          </div>
+
+          <div className="pt-1 flex items-center justify-between text-xs font-extrabold">
+            <span className="text-[#A5B6A5]">Te queda del mes</span>
+            <span className="text-white">+{formatCOP(currentBalance)}</span>
           </div>
         </div>
-      ) : (
-        <div className="space-y-6">
-          {/* Barras de Estado en Tiempo Real (HU 4.2) */}
-          <div className="bg-white border border-slate-200 rounded-2xl p-6">
-            <div className="flex flex-wrap items-center justify-between gap-3 pb-4 border-b border-slate-100">
-              <div>
-                <span className="text-xs font-bold uppercase text-emerald-700">
-                  Jornada {Math.min(simulation.current_day, 30)} de 30
-                </span>
-                <h2 className="text-xl font-extrabold text-slate-900">
-                  Tablero de Salud Financiera (COP)
-                </h2>
-              </div>
-              <button
-                type="button"
-                onClick={() => {
-                  setSimulation(null);
-                  setSummary(null);
-                }}
-                className="text-xs font-bold text-slate-500 hover:text-slate-900 underline cursor-pointer"
-              >
-                Cambiar escenario
-              </button>
-            </div>
 
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 mt-4">
-              <div
-                className={`p-4 rounded-xl border ${
-                  simulation.balance_cop < 100000
-                    ? 'bg-rose-50 border-rose-300 text-rose-900'
-                    : 'bg-emerald-50/70 border-emerald-200 text-emerald-950'
-                }`}
-              >
-                <span className="text-xs font-bold uppercase">Liquidez / Balance</span>
-                <p className="text-xl font-extrabold mt-1">{formatCOP(simulation.balance_cop)}</p>
-                {simulation.balance_cop < 100000 && (
-                  <p className="text-[11px] font-bold text-rose-700 mt-1">
-                    ¡Alerta de liquidez crítica!
-                  </p>
-                )}
-              </div>
+        {/* Panel Derecho: Marco con Textura Azul Oceánica + Evento + Opciones A, B, C (Mockup 09) */}
+        <div className="lg:col-span-8 relative rounded-3xl overflow-hidden p-5 sm:p-6 flex flex-col justify-between">
+          <OceanPaintTexture className="absolute inset-0 w-full h-full" />
 
-              <div className="p-4 rounded-xl border border-sky-200 bg-sky-50/60 text-sky-950">
-                <span className="text-xs font-bold uppercase">Ahorro Acumulado</span>
-                <p className="text-xl font-extrabold mt-1">{formatCOP(simulation.savings_cop)}</p>
-              </div>
-
-              <div
-                className={`p-4 rounded-xl border ${
-                  simulation.debt_cop > 500000
-                    ? 'bg-amber-50 border-amber-300 text-amber-950'
-                    : 'bg-slate-50 border-slate-200 text-slate-900'
-                }`}
-              >
-                <span className="text-xs font-bold uppercase">Deuda Vigente</span>
-                <p className="text-xl font-extrabold mt-1">{formatCOP(simulation.debt_cop)}</p>
-              </div>
-            </div>
-          </div>
-
-          {/* Carta del Día o Resumen Final (HU 4.1 / HU 4.3) */}
           {summary ? (
-            <div className="bg-slate-900 text-white rounded-2xl p-6 space-y-4">
-              <p className="text-xs font-bold uppercase tracking-wider text-emerald-400">
-                Evaluación Final del Mes (HU 4.3)
+            <div className="relative z-10 bg-[#101C10]/95 border border-[#284228] rounded-3xl p-7 my-auto space-y-4">
+              <p className="text-xs font-extrabold uppercase tracking-wider text-[#98E665]">
+                Resumen Final de los 30 Días (HU 4.3)
               </p>
-              <h3 className="text-2xl font-extrabold">Puntaje Financiero: {summary.score} / 100</h3>
-              <p className="text-sm text-slate-200 leading-relaxed">{summary.diagnosis}</p>
+              <h3 className="text-3xl font-extrabold text-white">
+                Puntaje Financiero: {summary.score} / 100
+              </h3>
+              <p className="text-sm text-[#D6E5D6] leading-relaxed">{summary.diagnosis}</p>
               {summary.xp_earned !== undefined && (
-                <p className="text-sm font-bold text-amber-400">
-                  Recompensa acreditada: +{summary.xp_earned} XP
+                <p className="text-sm font-extrabold text-[#FDE047]">
+                  Recompensa ganada: +{summary.xp_earned} XP
                 </p>
               )}
               <button
                 type="button"
-                onClick={() => {
-                  setSimulation(null);
-                  setSummary(null);
-                }}
-                className="px-5 py-2.5 rounded-xl bg-emerald-500 text-slate-950 text-xs font-extrabold cursor-pointer"
+                onClick={() => selectedScenarioId && startScenario(selectedScenarioId)}
+                className="px-6 py-3 rounded-full bg-[#98E665] text-[#122612] text-xs font-extrabold cursor-pointer"
               >
-                Jugar nuevo escenario
+                Jugar de nuevo →
               </button>
             </div>
-          ) : simulation.current_day <= 30 && simulation.status === 'IN_PROGRESS' ? (
-            <div className="bg-white border border-slate-200 rounded-2xl p-6">
-              <span className="text-xs font-bold uppercase text-amber-700">
-                Situación del Día {simulation.current_day}
-              </span>
-              <h3 className="text-lg font-extrabold text-slate-900 mt-1">
-                {simulation.daily_event?.title || `Toma de decisión — Jornada ${simulation.current_day}`}
-              </h3>
-              <p className="text-sm text-slate-600 mt-2">
-                {simulation.daily_event?.description ||
-                  'Evalúa el impacto en tu flujo de caja antes de elegir cómo proceder hoy.'}
-              </p>
+          ) : (
+            <div className="relative z-10 space-y-4 flex-1 flex flex-col justify-between">
+              {/* Fila Superior: Loro + Tarjeta Oscura del Evento */}
+              <div className="flex flex-col sm:flex-row items-center gap-4">
+                <ParrotMascot className="w-28 h-32 shrink-0" pose="flying" />
 
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-3 mt-5">
-                {activeOptions.map((opt, i) => {
-                  const val = opt.choice || opt.code || opt.id || `OPTION_${i + 1}`;
+                <div className="flex-1 bg-[#122012]/95 border border-[#284228] rounded-3xl p-5 sm:p-6">
+                  <h3 className="text-xl sm:text-2xl font-extrabold text-white">
+                    {simulation?.daily_event?.title ||
+                      `Situación financiera — Día ${simulation?.current_day || 1}`}
+                  </h3>
+                  <p className="text-xs sm:text-sm text-[#C7D6C7] mt-1.5 leading-relaxed">
+                    {simulation?.daily_event?.description ||
+                      'Se presenta un gasto inesperado en tu mes. Evalúa el impacto en tu liquidez y ahorro antes de decidir.'}
+                  </p>
+                  <div className="mt-3 px-4 py-2 rounded-xl bg-[#192B19] text-xs font-semibold text-[#D6E5D6]">
+                    {simulation?.daily_event?.prompt || '¿De dónde sacas la plata? Elige una opción.'}
+                  </div>
+                </div>
+              </div>
+
+              {/* Caja Oscura con Opciones A, B, C */}
+              <div className="bg-[#122012]/95 border border-[#284228] rounded-3xl p-4 sm:p-5 space-y-3">
+                {options.map((opt, idx) => {
+                  const letter = ['A', 'B', 'C', 'D'][idx] || 'A';
+                  const choiceCode = opt.choice || opt.code || opt.id || `OPTION_${idx + 1}`;
                   return (
                     <button
-                      key={val}
+                      key={choiceCode}
                       type="button"
-                      disabled={loading}
-                      onClick={() => sendDecision(val)}
-                      className="p-4 rounded-xl border border-slate-200 hover:border-emerald-600 hover:bg-emerald-50/40 text-left transition cursor-pointer disabled:opacity-50"
+                      disabled={loading || !simulation}
+                      onClick={() => handleDecision(choiceCode)}
+                      className="w-full text-left p-4 rounded-2xl bg-[#101C10] hover:bg-[#192D19] border border-[#253B25] hover:border-[#98E665] transition flex items-start gap-4 cursor-pointer disabled:opacity-50"
                     >
-                      <p className="text-xs font-extrabold text-slate-900">{opt.label}</p>
-                      {opt.description && (
-                        <p className="text-[11px] text-slate-500 mt-1">{opt.description}</p>
-                      )}
+                      <span className="w-8 h-8 rounded-full bg-[#98E665] text-[#122612] font-extrabold text-xs flex items-center justify-center shrink-0 mt-0.5">
+                        {letter}
+                      </span>
+                      <div className="flex-1">
+                        <p className="text-sm font-extrabold text-white">{opt.label}</p>
+                        {opt.description && (
+                          <p className="text-xs text-[#9FB09F] mt-0.5">{opt.description}</p>
+                        )}
+                        {opt.impacts && opt.impacts.length > 0 && (
+                          <div className="flex flex-wrap gap-2 mt-2">
+                            {opt.impacts.map((imp, i) => (
+                              <span
+                                key={i}
+                                className="px-2.5 py-0.5 rounded-full bg-[#172B44] text-[#93C5FD] text-[10px] font-bold"
+                              >
+                                {imp}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
                     </button>
                   );
                 })}
               </div>
-            </div>
-          ) : (
-            <div className="bg-white border border-slate-200 rounded-2xl p-6 text-center">
-              <p className="font-bold text-slate-900">Has completado las 30 jornadas.</p>
-              <button
-                type="button"
-                disabled={loading}
-                onClick={fetchSummary}
-                className="mt-3 px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-              >
-                Ver diagnóstico y reclamar XP
-              </button>
+
+              {/* Pie de Tarjeta: Indicadores y Botón Reiniciar */}
+              <div className="flex items-center justify-between pt-1">
+                <div className="flex items-center gap-2">
+                  {[1, 2, 3].map((stepDot) => (
+                    <span
+                      key={stepDot}
+                      className={`h-1.5 w-7 rounded-full ${
+                        (simulation?.current_day || 1) >= stepDot * 10
+                          ? 'bg-[#122612]'
+                          : 'bg-white/70'
+                      }`}
+                    />
+                  ))}
+                </div>
+
+                <button
+                  type="button"
+                  disabled={loading || !selectedScenarioId}
+                  onClick={() => selectedScenarioId && startScenario(selectedScenarioId)}
+                  className="px-6 py-2.5 rounded-full bg-[#122012] hover:bg-[#1c331c] text-white text-xs font-extrabold transition cursor-pointer"
+                >
+                  Reiniciar
+                </button>
+              </div>
             </div>
           )}
         </div>
-      )}
+      </div>
+
+      <p className="text-[11px] text-[#7F917F]">
+        Simulación educativa. Los montos no representan movimientos reales de dinero.
+      </p>
     </div>
   );
 }
 
 // ============================================================================
-// 5. GAMIFICACIÓN E INSIGNIAS (HU 2.4, HU 2.5, HU 2.6, HU 2.7)
+// 6. PANEL DEL AVATAR: INSIGNIAS (HU 2.7), PERFIL (HU 2.1/2.2) Y ADMIN (RBAC)
 // ============================================================================
 
-function GamificationSection({ gamification }: { gamification: GamificationSummary }) {
-  const [badges, setBadges] = useState<BadgeItem[]>([]);
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    apiRequest<BadgeItem[] | { items: BadgeItem[] }>('/users/me/badges')
-      .then((res) => {
-        setBadges(Array.isArray(res) ? res : res.items || []);
-      })
-      .finally(() => setLoading(false));
-  }, []);
-
-  return (
-    <div className="space-y-6">
-      <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <span className="text-xs font-bold uppercase text-emerald-700">Experiencia Total</span>
-          <p className="text-3xl font-extrabold text-slate-900 mt-1">{gamification.xp} XP</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <span className="text-xs font-bold uppercase text-sky-700">Nivel Actual</span>
-          <p className="text-3xl font-extrabold text-slate-900 mt-1">Nivel {gamification.level}</p>
-          <p className="text-xs text-slate-500 mt-1">Avanzas cada 200 XP acumulados</p>
-        </div>
-        <div className="bg-white border border-slate-200 rounded-2xl p-5">
-          <span className="text-xs font-bold uppercase text-amber-700">Racha Diaria</span>
-          <p className="text-3xl font-extrabold text-slate-900 mt-1">
-            {gamification.streak_days ?? 0} días
-          </p>
-        </div>
-      </div>
-
-      <div className="bg-white border border-slate-200 rounded-2xl p-6">
-        <h2 className="text-lg font-extrabold text-slate-900">Vitrina de Insignias (HU 2.7)</h2>
-        {loading ? (
-          <p className="text-xs text-slate-500 mt-3">Cargando insignias...</p>
-        ) : (
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mt-4">
-            {badges.map((b, idx) => {
-              const unlocked = Boolean(b.unlocked || b.earned || b.unlocked_at);
-              return (
-                <div
-                  key={b.id}
-                  className={`p-4 rounded-xl border flex items-center gap-3.5 ${
-                    unlocked
-                      ? 'bg-amber-50/60 border-amber-300'
-                      : 'bg-slate-50 border-slate-200 opacity-70'
-                  }`}
-                >
-                  <BadgeMedallionSVG unlocked={unlocked} index={idx} />
-                  <div className="min-w-0 flex-1">
-                    <div className="flex items-center justify-between gap-2">
-                      <span className="text-xs font-extrabold text-slate-900 truncate">{b.name}</span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full shrink-0 ${
-                          unlocked ? 'bg-amber-200 text-amber-950' : 'bg-slate-200 text-slate-600'
-                        }`}
-                      >
-                        {unlocked ? 'Desbloqueada' : 'Bloqueada'}
-                      </span>
-                    </div>
-                    <p className="text-xs text-slate-600 mt-1.5">{b.description}</p>
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-        )}
-      </div>
-    </div>
-  );
-}
-
-// ============================================================================
-// 6. PERFIL DE USUARIO (HU 2.1, HU 2.2)
-// ============================================================================
-
-function ProfileSection({
+function AccountDrawer({
   user,
+  gamification,
+  activeTab,
+  setActiveTab,
+  isAdmin,
+  onClose,
   onProfileUpdated,
+  onLogout,
   notify,
 }: {
   user: UserProfile;
+  gamification: GamificationSummary;
+  activeTab: DrawerTabKey;
+  setActiveTab: (t: DrawerTabKey) => void;
+  isAdmin: boolean;
+  onClose: () => void;
   onProfileUpdated: (u: UserProfile) => void;
+  onLogout: () => void;
   notify: (type: 'ok' | 'err', text: string) => void;
 }) {
+  const [badges, setBadges] = useState<BadgeItem[]>([]);
   const [nickname, setNickname] = useState(user.nickname || '');
   const [currentPassword, setCurrentPassword] = useState('');
   const [newPassword, setNewPassword] = useState('');
-  const [saving, setSaving] = useState(false);
+  const [adminUsers, setAdminUsers] = useState<UserProfile[]>([]);
 
-  const handleUpdateNickname = async (e: React.FormEvent) => {
+  useEffect(() => {
+    apiRequest<BadgeItem[] | { items: BadgeItem[] }>('/users/me/badges')
+      .then((res) => setBadges(Array.isArray(res) ? res : res.items || []))
+      .catch(() => {});
+
+    if (isAdmin) {
+      apiRequest<UserProfile[] | { items: UserProfile[] }>('/admin/users')
+        .then((res) => setAdminUsers(Array.isArray(res) ? res : res.items || []))
+        .catch(() => {});
+    }
+  }, [isAdmin]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
       const updated = await apiRequest<UserProfile>('/users/me', {
         method: 'PATCH',
         body: JSON.stringify({ nickname: nickname.trim() }),
       });
       onProfileUpdated({ ...user, ...updated, nickname: nickname.trim() });
-      notify('ok', 'Apodo actualizado correctamente.');
+      notify('ok', 'Nombre visible actualizado.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'Error actualizando perfil.');
-    } finally {
-      setSaving(false);
     }
   };
 
-  const handleChangePassword = async (e: React.FormEvent) => {
+  const handleSavePassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSaving(true);
     try {
       await apiRequest('/users/me/password', {
         method: 'PATCH',
-        body: JSON.stringify({
-          current_password: currentPassword,
-          new_password: newPassword,
-        }),
+        body: JSON.stringify({ current_password: currentPassword, new_password: newPassword }),
       });
       setCurrentPassword('');
       setNewPassword('');
       notify('ok', 'Contraseña actualizada.');
     } catch (err) {
       notify('err', err instanceof Error ? err.message : 'No se pudo cambiar la contraseña.');
-    } finally {
-      setSaving(false);
     }
   };
 
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-      <form onSubmit={handleUpdateNickname} className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-extrabold text-slate-900">Identidad del Aprendiz (HU 2.1)</h2>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Correo electrónico</label>
-          <input
-            type="text"
-            disabled
-            value={user.email}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-200 bg-slate-100 text-slate-500 text-sm"
-          />
+    <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex justify-end">
+      <div className="w-full max-w-lg bg-[#F6F7F2] text-[#122612] h-full overflow-y-auto p-6 sm:p-8 flex flex-col justify-between shadow-2xl">
+        <div className="space-y-6">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="text-[11px] font-bold uppercase tracking-[0.12em] text-[#5A655A]">
+                CUENTA Y PROGRESO
+              </p>
+              <h2 className="text-2xl font-extrabold">{user.nickname || user.email}</h2>
+            </div>
+            <button
+              type="button"
+              onClick={onClose}
+              className="px-4 py-2 rounded-full bg-white border border-[#DCE0D5] text-xs font-extrabold cursor-pointer"
+            >
+              Cerrar ✕
+            </button>
+          </div>
+
+          {/* Pestañas Internas */}
+          <div className="flex gap-2">
+            <button
+              type="button"
+              onClick={() => setActiveTab('badges')}
+              className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
+                activeTab === 'badges'
+                  ? 'bg-[#98E665] text-[#122612]'
+                  : 'bg-white border border-[#DCE0D5]'
+              }`}
+            >
+              Logros e Insignias
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab('profile')}
+              className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
+                activeTab === 'profile'
+                  ? 'bg-[#98E665] text-[#122612]'
+                  : 'bg-white border border-[#DCE0D5]'
+              }`}
+            >
+              Mi Perfil
+            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('admin')}
+                className={`px-4 py-2 rounded-full text-xs font-extrabold cursor-pointer ${
+                  activeTab === 'admin'
+                    ? 'bg-[#98E665] text-[#122612]'
+                    : 'bg-white border border-[#DCE0D5]'
+                }`}
+              >
+                Admin RBAC
+              </button>
+            )}
+          </div>
+
+          {/* Contenido Tab Insignias */}
+          {activeTab === 'badges' && (
+            <div className="space-y-4">
+              <div className="grid grid-cols-3 gap-3">
+                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
+                  <p className="text-[11px] text-[#5A655A]">Nivel</p>
+                  <p className="text-xl font-extrabold">{gamification.level}</p>
+                </div>
+                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
+                  <p className="text-[11px] text-[#5A655A]">Experiencia</p>
+                  <p className="text-xl font-extrabold">{gamification.xp} XP</p>
+                </div>
+                <div className="bg-white border border-[#E6E8DF] rounded-2xl p-4">
+                  <p className="text-[11px] text-[#5A655A]">Racha</p>
+                  <p className="text-xl font-extrabold">{gamification.streak_days ?? 0}d</p>
+                </div>
+              </div>
+
+              <div className="space-y-2.5">
+                {badges.map((b) => {
+                  const unlocked = Boolean(b.unlocked || b.earned || b.unlocked_at);
+                  return (
+                    <div
+                      key={b.id}
+                      className={`p-4 rounded-2xl border flex items-center justify-between gap-3 ${
+                        unlocked
+                          ? 'bg-white border-[#98E665]'
+                          : 'bg-white/60 border-[#E6E8DF] opacity-65'
+                      }`}
+                    >
+                      <div>
+                        <p className="text-sm font-extrabold">{b.name}</p>
+                        <p className="text-xs text-[#5A655A] mt-0.5">{b.description}</p>
+                      </div>
+                      <span
+                        className={`px-3 py-1 rounded-full text-[10px] font-extrabold shrink-0 ${
+                          unlocked
+                            ? 'bg-[#98E665] text-[#122612]'
+                            : 'bg-[#E6E8DF] text-[#5A655A]'
+                        }`}
+                      >
+                        {unlocked ? 'Desbloqueada' : 'Bloqueada'}
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          )}
+
+          {/* Contenido Tab Perfil */}
+          {activeTab === 'profile' && (
+            <div className="space-y-5">
+              <form
+                onSubmit={handleSaveProfile}
+                className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3"
+              >
+                <h3 className="text-sm font-extrabold">Identidad (HU 2.1)</h3>
+                <input
+                  type="text"
+                  value={nickname}
+                  onChange={(e) => setNickname(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-full bg-[#98E665] text-xs font-extrabold cursor-pointer"
+                >
+                  Guardar apodo
+                </button>
+              </form>
+
+              <form
+                onSubmit={handleSavePassword}
+                className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3"
+              >
+                <h3 className="text-sm font-extrabold">Cambiar contraseña (HU 2.2)</h3>
+                <input
+                  type="password"
+                  required
+                  placeholder="Contraseña actual"
+                  value={currentPassword}
+                  onChange={(e) => setCurrentPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                />
+                <input
+                  type="password"
+                  required
+                  placeholder="Nueva contraseña"
+                  value={newPassword}
+                  onChange={(e) => setNewPassword(e.target.value)}
+                  className="w-full px-4 py-2.5 rounded-2xl border border-[#DCE0D5] text-sm"
+                />
+                <button
+                  type="submit"
+                  className="px-5 py-2.5 rounded-full bg-[#122612] text-white text-xs font-extrabold cursor-pointer"
+                >
+                  Actualizar clave
+                </button>
+              </form>
+            </div>
+          )}
+
+          {/* Contenido Tab Admin RBAC */}
+          {activeTab === 'admin' && isAdmin && (
+            <div className="bg-white border border-[#E6E8DF] rounded-3xl p-5 space-y-3">
+              <h3 className="text-sm font-extrabold">Usuarios registrados ({adminUsers.length})</h3>
+              {adminUsers.map((u) => (
+                <div
+                  key={u.id}
+                  className="p-3 rounded-2xl border border-[#ECEEE6] flex items-center justify-between text-xs"
+                >
+                  <div>
+                    <p className="font-bold">{u.email}</p>
+                    <p className="text-[#5A655A]">Rol: {u.role}</p>
+                  </div>
+                  <span className="font-bold text-[#2F6B1E]">
+                    {u.is_active === false ? 'Inactivo' : 'Activo'}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
         </div>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Apodo visible</label>
-          <input
-            type="text"
-            required
-            value={nickname}
-            onChange={(e) => setNickname(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
+
         <button
-          type="submit"
-          disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
+          type="button"
+          onClick={onLogout}
+          className="mt-8 w-full py-3 rounded-full border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-800 text-xs font-extrabold cursor-pointer"
         >
-          Guardar cambios
+          Cerrar sesión
         </button>
-      </form>
-
-      <form onSubmit={handleChangePassword} className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-        <h2 className="text-lg font-extrabold text-slate-900">Seguridad y Contraseña (HU 2.2)</h2>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Contraseña actual</label>
-          <input
-            type="password"
-            required
-            value={currentPassword}
-            onChange={(e) => setCurrentPassword(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <div>
-          <label className="block text-xs font-bold text-slate-700 mb-1">Nueva contraseña</label>
-          <input
-            type="password"
-            required
-            value={newPassword}
-            onChange={(e) => setNewPassword(e.target.value)}
-            className="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm"
-          />
-        </div>
-        <button
-          type="submit"
-          disabled={saving}
-          className="px-5 py-2.5 rounded-xl bg-slate-900 text-white text-xs font-bold cursor-pointer"
-        >
-          Actualizar contraseña
-        </button>
-      </form>
-    </div>
-  );
-}
-
-// ============================================================================
-// 7. PANEL DE ADMINISTRACIÓN RBAC (HU 1.3, HU 5.1a, HU 5.1b)
-// ============================================================================
-
-function AdminSection({ notify }: { notify: (type: 'ok' | 'err', text: string) => void }) {
-  const [users, setUsers] = useState<UserProfile[]>([]);
-  const [ruleName, setRuleName] = useState('Regla Conservadora 60/20/20');
-  const [needsPct, setNeedsPct] = useState(60);
-  const [wantsPct, setWantsPct] = useState(20);
-  const [savingsPct, setSavingsPct] = useState(20);
-
-  const loadUsers = useCallback(async () => {
-    try {
-      const res = await apiRequest<UserProfile[] | { items: UserProfile[] }>('/admin/users');
-      setUsers(Array.isArray(res) ? res : res.items || []);
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error listando usuarios.');
-    }
-  }, [notify]);
-
-  useEffect(() => {
-    loadUsers();
-  }, [loadUsers]);
-
-  const toggleRole = async (u: UserProfile) => {
-    const nextRole = u.role === 'admin' ? 'player' : 'admin';
-    try {
-      await apiRequest(`/admin/users/${u.id}/role`, {
-        method: 'PATCH',
-        body: JSON.stringify({ role: nextRole }),
-      });
-      notify('ok', `Rol de ${u.email} actualizado a ${nextRole}.`);
-      loadUsers();
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo cambiar el rol.');
-    }
-  };
-
-  const toggleStatus = async (u: UserProfile) => {
-    const nextStatus = u.is_active === false;
-    try {
-      await apiRequest(`/admin/users/${u.id}/status`, {
-        method: 'PATCH',
-        body: JSON.stringify({ is_active: nextStatus }),
-      });
-      notify('ok', `Estado de ${u.email} actualizado.`);
-      loadUsers();
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'No se pudo actualizar el estado.');
-    }
-  };
-
-  const handleCreateRule = async (e: React.FormEvent) => {
-    e.preventDefault();
-    try {
-      await apiRequest('/admin/distribution-rules', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: ruleName.trim(),
-          needs_pct: Number(needsPct),
-          wants_pct: Number(wantsPct),
-          savings_pct: Number(savingsPct),
-        }),
-      });
-      notify('ok', 'Regla de distribución COP creada.');
-    } catch (err) {
-      notify('err', err instanceof Error ? err.message : 'Error creando regla (verifica suma = 100%).');
-    }
-  };
-
-  return (
-    <div className="space-y-6">
-      {/* Gestión de Usuarios RBAC (HU 1.3) */}
-      <div className="bg-white border border-slate-200 rounded-2xl p-6 overflow-x-auto">
-        <h2 className="text-lg font-extrabold text-slate-900 mb-4">
-          Gestión de Usuarios y Roles RBAC (HU 1.3)
-        </h2>
-        <table className="w-full text-left border-collapse text-xs">
-          <thead>
-            <tr className="border-b border-slate-200 text-slate-500">
-              <th className="py-2.5 px-3">Correo</th>
-              <th className="py-2.5 px-3">Apodo</th>
-              <th className="py-2.5 px-3">Rol</th>
-              <th className="py-2.5 px-3">Estado</th>
-              <th className="py-2.5 px-3">Acciones</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-b border-slate-100">
-                <td className="py-2.5 px-3 font-semibold">{u.email}</td>
-                <td className="py-2.5 px-3">{u.nickname}</td>
-                <td className="py-2.5 px-3">
-                  <span className="px-2 py-0.5 rounded bg-slate-100 font-bold">{u.role}</span>
-                </td>
-                <td className="py-2.5 px-3">
-                  {u.is_active === false ? (
-                    <span className="text-rose-700 font-bold">Inactivo</span>
-                  ) : (
-                    <span className="text-emerald-700 font-bold">Activo</span>
-                  )}
-                </td>
-                <td className="py-2.5 px-3 flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => toggleRole(u)}
-                    className="px-2.5 py-1 rounded bg-slate-900 text-white font-semibold cursor-pointer"
-                  >
-                    Cambiar rol
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => toggleStatus(u)}
-                    className="px-2.5 py-1 rounded border border-slate-300 font-semibold cursor-pointer"
-                  >
-                    {u.is_active === false ? 'Activar' : 'Suspender'}
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
       </div>
-
-      {/* Creación de Reglas Porcentuales COP (HU 5.1a) */}
-      <form onSubmit={handleCreateRule} className="bg-white border border-slate-200 rounded-2xl p-6 space-y-4">
-        <h3 className="text-base font-extrabold text-slate-900">
-          Crear Regla de Distribución Porcentual (HU 5.1a)
-        </h3>
-        <div className="grid grid-cols-1 sm:grid-cols-4 gap-3">
-          <input
-            type="text"
-            required
-            value={ruleName}
-            onChange={(e) => setRuleName(e.target.value)}
-            placeholder="Nombre de la regla"
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
-          />
-          <input
-            type="number"
-            value={needsPct}
-            onChange={(e) => setNeedsPct(Number(e.target.value))}
-            placeholder="% Necesidades"
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
-          />
-          <input
-            type="number"
-            value={wantsPct}
-            onChange={(e) => setWantsPct(Number(e.target.value))}
-            placeholder="% Gustos"
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
-          />
-          <input
-            type="number"
-            value={savingsPct}
-            onChange={(e) => setSavingsPct(Number(e.target.value))}
-            placeholder="% Ahorro"
-            className="px-3 py-2 rounded-xl border border-slate-300 text-xs"
-          />
-        </div>
-        <button
-          type="submit"
-          className="px-5 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-bold cursor-pointer"
-        >
-          Publicar regla (Suma actual: {needsPct + wantsPct + savingsPct}%)
-        </button>
-      </form>
     </div>
   );
 }
