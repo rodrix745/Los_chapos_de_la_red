@@ -2983,12 +2983,15 @@ function SimulatorDarkView({
 
   useEffect(() => {
     let cancelled = false;
-    apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios')
-      .then((res) => {
+    Promise.all([
+      apiRequest<SimulationScenario[] | { items: SimulationScenario[] }>('/simulations/scenarios'),
+      apiRequest<{ id: number | null }>('/users/me/active-simulation'),
+    ]).then(([res, active]) => {
         if (cancelled) return null;
         const list = Array.isArray(res) ? res : res.items || [];
         setScenarios(list);
         if (list.length === 0) return null;
+        if (active.id) return apiRequest<SimulationState>(`/simulations/${active.id}`);
         const firstId = list[0].id;
         setSelectedScenarioId(firstId);
         return apiRequest<SimulationState>('/simulations', {
@@ -2998,6 +3001,7 @@ function SimulatorDarkView({
       })
       .then((created) => {
         if (!cancelled && created) {
+          setSelectedScenarioId(String(created.scenario_id));
           setSimulation(created);
         }
       })

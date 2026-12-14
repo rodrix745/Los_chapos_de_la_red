@@ -19,6 +19,7 @@ import { budgetRouter } from './modules/budgets/routes.js'
 import { gamificationRouter } from './modules/gamification/routes.js'
 import { simulationRouter } from './modules/simulations/routes.js'
 import { requireAuth, requireRole } from './middleware/auth.js'
+import { pool } from "./settings/db.js"
 import { errorHandler, notFound } from './middleware/errors.js'
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url))
@@ -80,6 +81,13 @@ export function createApp() {
   v1.use(learningRouter)
   v1.use(budgetRouter)
   v1.use(gamificationRouter)
+  v1.get('/users/me/active-simulation', requireAuth, async (req, res) => {
+    const { rows } = await pool.query(
+      "SELECT id FROM simulations WHERE user_id = $1 AND status = 'IN_PROGRESS' ORDER BY id DESC LIMIT 1",
+      [req.user.id],
+    )
+    res.json({ id: rows[0]?.id ?? null })
+  })
   v1.use(simulationRouter)
 
   app.use('/api/v1', v1)

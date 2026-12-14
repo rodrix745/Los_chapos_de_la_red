@@ -618,7 +618,7 @@ async function seedSimulationScenarios() {
 async function main() {
   await migrateToLatest()
 
-  const newUsers = await seedUsers()
+  const newUsers = process.env.NODE_ENV === "production" ? 0 : await seedUsers()
   const learningSummary = await seedLearningContent()
   const quizSummary = await seedQuizzes()
   const newRules = await seedDistributionRules()
@@ -627,7 +627,6 @@ async function main() {
   const newScenarios = await seedSimulationScenarios()
 
   console.log('Seed completado exitosamente:')
-  console.log(`- Usuarios nuevos: ${newUsers} (Admin: ${ADMIN_EMAIL} | Aprendiz: ${LEARNER_EMAIL})`)
   console.log(
     `- Aprendizaje nuevo: ${learningSummary.createdPaths} rutas, ${learningSummary.createdModules} módulos, ${learningSummary.createdLessons} lecciones`,
   )
